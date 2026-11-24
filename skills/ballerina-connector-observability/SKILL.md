@@ -1,0 +1,56 @@
+---
+name: ballerina-connector-observability
+description: Adds or reviews observability (distributed tracing spans, trace-context propagation, span links and the event_* metrics) in a Ballerina event connector's native Java code. Use when working in a module-ballerinax-* or module-ballerina-* repository and the task is to add tracing, add metrics, align a connector with the Observability Standard for Event Integrations, decide which connector category a module belongs to, or decide whether a module must move to Ballerina 2201.14.2 for span links.
+---
+
+# Ballerina connector observability
+
+Every event connector publishes the same metric names and the same tag vocabulary, so one dashboard and one trace query cover all of them. The way to get there is to copy the shape of a **completed reference implementation in the same category**, not to design from scratch.
+
+Follow the five steps in order. Do not skip step 2.
+
+## Step 1: classify the connector
+
+Read [categories.md](categories.md) and place the connector in exactly one of the seven categories. Decide by who owns the progress state and how events flow, never by vendor or domain. State the category and the one-line reason to the user before going further.
+
+If a module does two different things (for example a Salesforce module with a REST poller and a Pub/Sub stream), classify each client or listener separately.
+
+## Step 2: find the completed reference
+
+Open [registry.yaml](registry.yaml) and look up the category.
+
+- `status: complete`: open `categories/<category>.md` and the reference code it links to. The links are pinned to merged commits; read the real code at those links before writing anything.
+- `status: pending`: **stop.** Tell the user that no module in this category has a merged observability implementation yet, name the candidate listed in the registry, and ask how to proceed. Do not borrow the design of another category on your own: hook points, settlement and span structure differ between categories. Continue only if the user explicitly asks for a **pilot**. A pilot is built from [core/metrics.md](core/metrics.md), [core/tracing.md](core/tracing.md) and the category's obligations in `categories/<category>.md`, and is reviewed as the category's first reference.
+
+An `in_progress` entry is someone's open branch. It is useful for context but it is not a reference: it can still change in review.
+
+## Step 3: choose the Ballerina distribution
+
+Apply the rule in [core/versioning.md](core/versioning.md):
+
+- The connector **needs span links** (pull receive, batch delivery, settlement or transaction linked back to messages, batch publish): build against **2201.14.2 / Java 25** and migrate the repository with the checklist in that file.
+- It **does not need span links**: stay on the repository's current distribution. Every other runtime API used by the reference code exists back to 2201.12.0.
+
+The registry records `needs_span_links` per category; confirm it against the connector's actual API.
+
+## Step 4: implement
+
+- Metrics: [core/metrics.md](core/metrics.md) (generic) + the category file (which stages, outcomes and in-progress kinds apply, and where the hooks go).
+- Tracing: [core/tracing.md](core/tracing.md) (generic) + the category file (span structure for this category).
+- Put the code in `native/src/main/java/<package>/observability/`. Name classes after the reference (`<Module>EventObserver`, `<Module>MetricsUtil`, `<Module>TracingUtil`, `<Module>SpanLink`, ...).
+- Add native unit tests (TestNG) for the pure logic: outcome mapping, server parsing, header injection and extraction, tracking limits.
+- Update the changelog under Added / Changed / Fixed.
+
+## Step 5: verify
+
+Run the checks in [verification.md](verification.md) against a real broker or service with tracing and metrics enabled. A change is not done until the trace shape and every `event_*` series have been seen in Jaeger and Prometheus.
+
+## Rules that apply everywhere
+
+- Metric and tag names come from the Kafka reference implementation. Where the design document disagrees with the Kafka code, the Kafka code wins.
+- Observability must never break messaging: wrap every observability call in `try { ... } catch (Throwable t) { log.debug(...) }`.
+- Gate tracing on `ObserveUtils.isTracingEnabled()` and metrics on `ObserveUtils.isMetricsEnabled()`.
+- Never create a new `ObserverContext` that has no span (see core/tracing.md).
+- Per-message values (message id, offset, lock token, key) go on spans only, never on metric tags.
+- On a runtime that lacks a feature, degrade silently. Do not log a version warning; document the minimum distribution instead.
+- Never hand-edit `Dependencies.toml` or the generated `ballerina/Ballerina.toml`; change `build-config/resources/Ballerina.toml` and let the build regenerate them.

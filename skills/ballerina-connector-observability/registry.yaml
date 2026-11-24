@@ -1,0 +1,106 @@
+# Completed reference implementations per connector category.
+#
+# status:
+#   complete - at least one module in this category has a merged observability implementation.
+#              The `tracing` and `metrics` entries point at merged commits and are the reference.
+#   pending  - nothing is merged yet. The skill stops and asks the user (see SKILL.md, step 2).
+#
+# `in_progress` lists open work. It is context only, never a reference: it can still change in review.
+#
+# This file is updated by the skill-update pipeline when an observability PR is merged in a
+# registered repository. Edit it by hand only to register a repository or fix an entry.
+
+schema_version: 1
+
+categories:
+
+  log_stream:
+    status: pending
+    needs_span_links: true      # batch delivery to the listener, client poll, commit linked to records
+    tracing: null               # set when merged: {module, repo, pr, commit, dist}
+    metrics: null
+    candidate: kafka
+    in_progress:
+      - module: kafka
+        repo: ballerina-platform/module-ballerinax-kafka
+        branch: observability
+        covers: [tracing, metrics]
+        dist: 2201.14.2
+        note: Metrics vocabulary in this branch is the agreed design for all categories.
+    modules: [kafka, azure.eventhub, redis, nats, salesforce.pubsub]
+
+  brokered_queue:
+    status: pending
+    needs_span_links: true      # client pull receive, settlement and transactions linked to messages
+    tracing: null
+    metrics: null
+    candidate: rabbitmq
+    in_progress:
+      - module: rabbitmq
+        repo: ballerina-platform/module-ballerinax-rabbitmq
+        pr: 1189
+        covers: [tracing]
+        dist: 2201.14.2
+      - module: asb
+        repo: ballerina-platform/module-ballerinax-azure-service-bus
+        branch: observability
+        covers: [tracing, metrics]
+        dist: 2201.14.2
+        note: Build migrated to 2201.14.2 / Java 25; observability not written yet.
+    modules: [rabbitmq, asb, aws.sqs, solace, ibm.ibmmq, java.jms, activemq, mqtt]
+
+  cdc:
+    status: pending
+    needs_span_links: unknown   # decide with the first implementation (transaction batches may need links)
+    tracing: null
+    metrics: null
+    candidate: cdc
+    in_progress: []
+    modules: [cdc, mysql.cdc.driver, postgresql.cdc.driver, mssql.cdc.driver, oracledb.cdc.driver]
+
+  push_receiver:
+    status: pending
+    needs_span_links: false     # one inbound request = one handler span, parented to the caller
+    tracing: null
+    metrics: null
+    candidate: null
+    in_progress: []
+    modules: ["trigger.*", websub]
+
+  polled_source:
+    status: pending
+    needs_span_links: true      # one poll returns a batch of events
+    tracing: null
+    metrics: null
+    candidate: null
+    in_progress: []
+    modules: []
+
+  event_sink:
+    status: pending
+    needs_span_links: false     # outbound calls are runtime client spans; inject context only
+    tracing: null
+    metrics: null
+    candidate: null
+    in_progress: []
+    modules: [twilio, "smtp (email)", websubhub]
+
+  peer_stream:
+    status: pending
+    needs_span_links: unknown
+    tracing: null
+    metrics: null
+    candidate: null
+    in_progress: []
+    modules: [websocket]
+
+# Repositories that send merged observability PRs to the skill-update pipeline.
+registered_repositories:
+  - repo: ballerina-platform/module-ballerinax-kafka
+    categories: [log_stream]
+  - repo: ballerina-platform/module-ballerinax-rabbitmq
+    categories: [brokered_queue]
+  - repo: ballerina-platform/module-ballerinax-azure-service-bus
+    categories: [brokered_queue]
+  - repo: ballerina-platform/module-ballerinax-solace
+    categories: [brokered_queue]

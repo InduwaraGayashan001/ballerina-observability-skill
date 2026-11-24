@@ -1,0 +1,10 @@
+{
+  "name": "ballerina-connector-observability",
+  "version": "0.1.0",
+  "description": "Adds tracing and event_* metrics to Ballerina event connectors (module-ballerinax-*), following the Observability Standard for Event Integrations and the completed reference implementations for each connector category.",
+  "author": {
+    "name": "WSO2"
+  },
+  "license": "Apache-2.0",
+  "keywords": ["ballerina", "observability", "tracing", "metrics", "connector"]
+}
