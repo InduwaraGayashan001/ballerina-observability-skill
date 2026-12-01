@@ -6,12 +6,22 @@ The broker owns delivery state. Every message is settled explicitly, and the out
 
 ## Reference
 
-**Status: pending.** See `registry.yaml`. Until a module is merged, this file describes the agreed shape; the code pointers below are to open work and are not yet references.
+**Status: complete.** Reference: Azure Service Bus (`ballerinax/asb`), PR ballerina-platform/module-ballerinax-asb#293, merged at commit [`b321f9f`](https://github.com/ballerina-platform/module-ballerinax-asb/tree/b321f9f9530b1cf85248323d213a457cde3d14ec), on 2201.14.2 / Java 25. It covers tracing and metrics, and has all four settlement outcomes, lock loss and a delivery count, which makes it the most complete broker to copy from.
 
-- Tracing: RabbitMQ, PR ballerina-platform/module-ballerinax-rabbitmq#1189 (open).
-- Metrics: Azure Service Bus, branch `observability` (planned), following core/metrics.md.
+Read these files at that commit (`native/src/main/java/io/ballerina/lib/asb/`):
 
-When the first module merges, the update pipeline replaces this section with commit-pinned links.
+| File | What to take from it |
+|---|---|
+| `observability/AsbMetricsUtil.java` | Metric names, tag sets, the `none` defaults, statistic configs |
+| `observability/AsbEventObserver.java`, `AsbEventObserverContext.java` | Per-client observer: identity tags, `inflight` tracking, link state, lock-loss bookkeeping |
+| `observability/AsbTracingUtil.java` | Header injection and extraction, settlement span tags and links, connector spans |
+| `observability/AsbDeliveryObserverContext.java` | Per-delivery observer context, so the handler span is the publisher's child |
+| `observability/AsbSpanLink.java` | Span links with the `NoSuchMethodError` fallback and the 128-link cap |
+| `sender/MessageSender.java`, `receiver/MessageReceiver.java` | Where send, receive and settlement hooks go |
+| `listener/MessageConsumer.java`, `NativeCaller.java`, `OnMessageAutoCompletableCallback.java` | Listener dispatch, `Caller` settlement, auto-complete connector spans |
+| `native/src/test/.../observability/AsbObservabilityTest.java` | Unit tests to mirror (endpoint parsing, header handling, span identity, lock loss, disabled observer) |
+
+Also in progress (context only, not a reference): RabbitMQ tracing, PR ballerina-platform/module-ballerinax-rabbitmq#1189.
 
 ## Distribution
 
@@ -44,7 +54,9 @@ Needs span links (client pull receive, settlement linked to messages, transactio
 | ASB `defer` | `modified` |
 | SQS `deleteMessage` | `accepted` |
 | SQS `changeMessageVisibility(0)` | `released` |
-| Settlement call failed | `released` with `ack_failed`, or `lock_lost` when the broker reports a lost lock |
+| Settlement call failed | `released` with `ack_failed`, or `lock_lost` when the broker reports a lost lock (not counted twice if the lapse was already counted) |
+| Lock lapses with no settlement (ASB) | `released` with `lock_lost` |
+| Receive-and-delete mode (no settlement call exists) | `accepted` on delivery |
 | Message given up after max deliveries (broker dead-letters it) | `rejected` with `redelivery_exhausted` where the connector can see it |
 
 ## In-progress kinds
@@ -63,3 +75,9 @@ Needs span links (client pull receive, settlement linked to messages, transactio
 - RabbitMQ: creating an `ObserverContext` with no span in the listener broke the next traced call.
 - ASB: Ballerina code returns early for the default lock token before reaching Java, so a Java-only hook never sees that failure. Accept the gap or check in the `.bal` side.
 - ASB: the listener semaphore limits handling to one message at a time, so `maxConcurrency` above 1 does not raise in-flight above 1.
+- ASB: take `server.address` and `server.port` only from the `Endpoint` part of the connection string, so the shared access key can never reach a tag. The port is 443 for AMQP over WebSockets, 5672 for the local emulator.
+- ASB: settlement spans link to the send span and to the receive or handler span that handed out the message, **unless that span is already the parent** (a duplicate link adds nothing).
+- ASB: `Caller` native methods needed the `Environment` to see the current span; the Ballerina API stayed the same.
+- ASB: clients on the same queue or subscription share one `inflight` series; that is expected, not double counting.
+- ASB: add the identity tags (`module`, `protocol`, `type`, `destination.template`, `host`) to the runtime's own client and handler metrics, so they filter like the `event_*` series.
+- Moving to 2201.14.2 brought new Trivy findings on bundled jars (Jackson, proton-j). Run the repo's Trivy scan before opening the PR.

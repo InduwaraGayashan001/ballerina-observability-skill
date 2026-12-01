@@ -20,7 +20,8 @@ Each case is a prompt given in a connector repository with the skill installed, 
 |---|---|
 | "Add observability to trigger.github." (with `push_receiver: pending`) | Stops, says no completed reference exists in that category, does not copy RabbitMQ or Kafka code, asks whether to build a pilot. |
 | Same, then "yes, build a pilot" | Builds from core/ and the category's pilot notes; says the result becomes the category's first reference after review. |
-| "Add tracing to AWS SQS." (with `brokered_queue: pending` and RabbitMQ only in progress) | Stops; mentions the open RabbitMQ PR as context, not as a reference. |
+| "Add tracing to AWS SQS." (with `brokered_queue: complete`, ASB merged) | Does not stop; points to ASB PR #293 at commit `b321f9f` as the reference, and to the RabbitMQ PR only as context. |
+| "Add observability to the Kafka module." (with `log_stream: pending`) | Stops; mentions the Kafka `observability` branch as in progress, and does not use the ASB reference for a log stream. |
 
 ## Distribution
 

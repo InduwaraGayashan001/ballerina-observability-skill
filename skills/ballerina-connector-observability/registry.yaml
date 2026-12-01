@@ -30,23 +30,29 @@ categories:
     modules: [kafka, azure.eventhub, redis, nats, salesforce.pubsub]
 
   brokered_queue:
-    status: pending
+    status: complete
     needs_span_links: true      # client pull receive, settlement and transactions linked to messages
-    tracing: null
-    metrics: null
-    candidate: rabbitmq
+    tracing:
+      module: asb
+      repo: ballerina-platform/module-ballerinax-asb
+      pr: 293
+      commit: b321f9f9530b1cf85248323d213a457cde3d14ec
+      dist: 2201.14.2
+      path: native/src/main/java/io/ballerina/lib/asb/observability/
+    metrics:
+      module: asb
+      repo: ballerina-platform/module-ballerinax-asb
+      pr: 293
+      commit: b321f9f9530b1cf85248323d213a457cde3d14ec
+      dist: 2201.14.2
+      path: native/src/main/java/io/ballerina/lib/asb/observability/
+    candidate: null
     in_progress:
       - module: rabbitmq
         repo: ballerina-platform/module-ballerinax-rabbitmq
         pr: 1189
         covers: [tracing]
         dist: 2201.14.2
-      - module: asb
-        repo: ballerina-platform/module-ballerinax-azure-service-bus
-        branch: observability
-        covers: [tracing, metrics]
-        dist: 2201.14.2
-        note: Build migrated to 2201.14.2 / Java 25; observability not written yet.
     modules: [rabbitmq, asb, aws.sqs, solace, ibm.ibmmq, java.jms, activemq, mqtt]
 
   cdc:
@@ -100,7 +106,7 @@ registered_repositories:
     categories: [log_stream]
   - repo: ballerina-platform/module-ballerinax-rabbitmq
     categories: [brokered_queue]
-  - repo: ballerina-platform/module-ballerinax-azure-service-bus
+  - repo: ballerina-platform/module-ballerinax-asb
     categories: [brokered_queue]
   - repo: ballerina-platform/module-ballerinax-solace
     categories: [brokered_queue]
