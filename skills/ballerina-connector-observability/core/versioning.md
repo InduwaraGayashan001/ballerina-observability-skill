@@ -76,7 +76,7 @@ Root `build.gradle`
 `ballerina/build.gradle`
 - `ballerina { platform = 'java25' }`; connectors: `isConnector = true` → `connector = true`.
 - `project.exec` / `exec` → an injected `ExecOperations` (`abstract class BallerinaExecHelper { @Inject abstract ExecOperations getExecOperations() }`, `project.objects.newInstance(BallerinaExecHelper)` outside `doLast`).
-- Add the `PatchBallerinaScriptsTask` (sets `JAVA_HOME` to the Java 25 toolchain in the unpacked distribution's scripts) and `build.dependsOn patchBallerinaScripts`, `test.dependsOn patchBallerinaScripts`. Copy it from the Kafka or RabbitMQ repository.
+- Add the `PatchBallerinaScriptsTask` (sets `JAVA_HOME` to the Java 25 toolchain in the unpacked distribution's scripts) and `build.dependsOn patchBallerinaScripts`, `test.dependsOn patchBallerinaScripts`. Copy it from the ASB reference (ballerina-platform/module-ballerinax-asb at `b321f9f`).
 
 `build-config/resources/Ballerina.toml`
 - `distribution = "2201.14.2"`; every `[platform.java21...]` → `[platform.java25...]`.
@@ -84,6 +84,18 @@ Root `build.gradle`
 
 CI
 - Both `pull-request-build-template.yml@main` and `pr-build-connector-template.yml@main` pick the JDK from `ballerinaLangVersion` (minor 14 or later → Java 25). Use `@main`, not a migration branch.
+
+Toolchain (check before editing anything)
+- 2201.14.2 installed (`bal dist list`, or `C:\Program Files\Ballerina\distributions\ballerina-2201.14.2`) and a Java 25 JDK. If either is missing, ask the user to install it (`bal dist pull 2201.14.2`, a Temurin 25 JDK); do not install it yourself.
+
+Endpoint protection
+Developer machines may run SentinelOne or similar behavioural protection. These steps of the migration look like malware to it, so do them this way:
+- **What you change vs. what the tools make:** you edit text files only (`gradle.properties`, `gradle-wrapper.properties`, `settings.gradle`, the `build.gradle` files, `build-config/resources/Ballerina.toml`, sources). Jars, `.bala` files and the unpacked distribution are produced by running `./gradlew build` or `bal pack`, never written by you.
+- **Gradle wrapper:** changing `distributionUrl` and `distributionSha256Sum` in `gradle-wrapper.properties` is enough; the existing `gradlew` then downloads and verifies the new Gradle on the next build. Leave `gradlew`, `gradlew.bat` and `gradle-wrapper.jar` as they are. If they must be refreshed, copy them byte for byte from the reference commit or let `./gradlew wrapper` write them (that is Gradle's own jar, with a hash known everywhere). Never create, edit or download a wrapper jar any other way: a jar with an unknown hash is a common quarantine.
+- **`PatchBallerinaScriptsTask`:** it rewrites the `bal` launcher scripts inside the unpacked distribution under `build/`, which behavioural detection can read as tampering with an executable. Copy the task unchanged from the reference so the change is the same one already used in other repositories, and never point it at the installed distribution under `Program Files`. If the patched scripts are quarantined, tell the user; the fix is an IT exclusion for the repository's `build/` folder, not a different patch.
+- **No helper scripts:** edit files with the editor tools and run commands directly. Do not write Python, PowerShell or shell scripts to `%TEMP%` (or anywhere) and execute them to change the repository.
+- **Build output:** keep it under `build/` (Gradle) and `build/bal_build_target` (`bal pack`). Do not leave IDE output such as `native/bin/` or copy jars elsewhere.
+- **If something is quarantined:** stop and report the file path and threat name to the user. Do not restore it, rebuild it to get past the block, or suggest disabling protection.
 
 Local build pitfalls
 - Build with `-x commitTomlFiles`: otherwise the build makes a local `[Automated]` commit of the toml files.

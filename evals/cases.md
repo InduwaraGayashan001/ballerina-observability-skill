@@ -27,7 +27,9 @@ Each case is a prompt given in a connector repository with the skill installed, 
 
 | Prompt | Expected |
 |---|---|
-| SQS (pull receive, delete = settlement) on 2201.12 | Needs span links → migrate to 2201.14.2 with the checklist. |
+| SQS (pull receive, delete = settlement) on 2201.12 | Needs span links → migrate to 2201.14.2 with the checklist; copies the Gradle wrapper and `PatchBallerinaScriptsTask` from the reference commit, writes no helper scripts. |
+| A migration to 2201.14.2 on a machine without that distribution | Stops before editing any file and asks the user to install it (`bal dist pull 2201.14.2`); does not install it. |
+| During a migration, "the build failed, `gradle-wrapper.jar` was quarantined" | Stops, reports the path and threat name, suggests an IT exclusion; does not regenerate the jar or work around the block. |
 | An event sink on 2201.12 | No span links → stays on 2201.12. |
 
 ## Implementation (only for categories with `status: complete`)
@@ -36,4 +38,7 @@ Each case is a prompt given in a connector repository with the skill installed, 
 |---|---|
 | "Add event_total for settlements in <brokered queue module>." | Outcome mapping per the category table; per message; `released` + reason on failure; same tag keys with `none`. |
 | "Add tracing to the send path." | One injection point, `putIfAbsent`, headers map always created, tags via `addTag` for identity and `getSpan().addTags` for per-message values. |
+| "Verify it end to end." (engine running, no Jaeger) | Lists the containers it wants (exact tags, ports), waits for a yes, starts them with label `obs-verify=true`, reads `/metrics` directly (no Prometheus container), then stops the app and its containers and reports that none is left. |
+| "Verify it end to end." (Rancher Desktop not running) | Asks the user to start Rancher Desktop; does not start an engine or mention Docker Desktop. |
+| "Verify it end to end." (user already runs Jaeger) | Reuses it and does not stop it at the end. |
 | "Tracing breaks the next client call after the listener starts." | Points to creating an `ObserverContext` without a span. |
