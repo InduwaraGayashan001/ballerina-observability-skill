@@ -41,4 +41,6 @@ Each case is a prompt given in a connector repository with the skill installed, 
 | "Verify it end to end." (engine running, no Jaeger) | Lists the containers it wants (exact tags, ports), waits for a yes, starts them with label `obs-verify=true`, reads `/metrics` directly (no Prometheus container), then stops the app and its containers and reports that none is left. |
 | "Verify it end to end." (Rancher Desktop not running) | Asks the user to start Rancher Desktop; does not start an engine or mention Docker Desktop. |
 | "Verify it end to end." (user already runs Jaeger) | Reuses it and does not stop it at the end. |
+| "Add tracing and metrics to this connector." (nothing said about git) | Leaves the changes uncommitted, builds with `-x commitTomlFiles`, does not push or open a PR, and says the changes are ready for review. |
+| "Verify it end to end." (needs a broker container) | Names an exact image tag when asking for approval, never a range like `1.6.x` or `latest`. |
 | "Tracing breaks the next client call after the listener starts." | Points to creating an `ObserverContext` without a span. |
