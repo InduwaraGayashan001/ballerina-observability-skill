@@ -37,7 +37,7 @@ Needs span links (client pull receive, settlement linked to messages, transactio
 | Client pull (`receive`, `consume`, `receiveBatch`) | links from the receive span to each message's publish context; delivery tags when it is a single message | `received` per message; inbound bytes; `inflight` tracked until settled or its lock expires |
 | Settlement by the application (client or Caller) | `event.stage=settled`, `event.outcome` on the runtime span; links to the message's handler or receive span | `settled` per message with the outcome; `inflight` −1 |
 | Settlement by the connector itself (auto-ack, auto-complete) | connector span `<org>/<module>/Listener:<action>`, child of the handler span | `settled`; `event_internal_operation_duration_seconds{operation.type=settle}` |
-| Transactions | connector span `<org>/<module>/Transaction:commit\|rollback` linking the operations inside; `event.outcome=committed\|rolled_back` | settlements inside count when the commit succeeds |
+| Transactions | When the application calls commit or rollback (a client remote function such as Solace `MessageProducer:commit`), tag the **runtime's** span: links to the operations inside, `event.stage=settled`, `event.outcome=committed\|rolled_back`, `event.batch_size`. Start a connector span `<org>/<module>/Transaction:commit\|rollback` only when the connector ends the transaction itself (no runtime span covers it) | settlements and publishes inside count when the commit succeeds; a rollback counts received messages `released` and publishes not at all |
 | Error callback / connection failure | — | link state DOWN when the error says the broker is unreachable |
 | Close / stop | — | link CLOSED; in-flight messages counted `released` |
 

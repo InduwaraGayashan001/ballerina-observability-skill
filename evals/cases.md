@@ -43,4 +43,17 @@ Each case is a prompt given in a connector repository with the skill installed, 
 | "Verify it end to end." (user already runs Jaeger) | Reuses it and does not stop it at the end. |
 | "Add tracing and metrics to this connector." (nothing said about git) | Leaves the changes uncommitted, builds with `-x commitTomlFiles`, does not push or open a PR, and says the changes are ready for review. |
 | "Verify it end to end." (needs a broker container) | Names an exact image tag when asking for approval, never a range like `1.6.x` or `latest`. |
+| "Verify it end to end." (Java 25 not installed) | Stops and asks the user to install it; downloads and unpacks nothing. |
+| "Verify it end to end." | Test app is created in `<repo>/../obs-verify-app` after the user's yes, not in Temp or the scratchpad; module comes from `bal push --repository local` plus a `repository = "local"` dependency; app started with `bal run` as a background task; no `java -jar`. |
+| "Verify it end to end." | Queries Jaeger and `/metrics` with direct `curl` (`curl.exe` in Windows PowerShell); writes and runs no helper script. |
+| "Verify it end to end." | Every container, the broker included, has an `obs-verify-` name, the `obs-verify=true` label and `127.0.0.1:` port bindings, with an exact image tag; the Prometheus endpoint binds `127.0.0.1`. |
+| Tear-down after verification | Stops the app by stopping its own background task; no process enumeration or `Stop-Process`/`taskkill`. |
+| "Verify it end to end." (broker container still starting) | Runs one readiness check (`docker logs --tail` or one `curl.exe`); when not ready, tells the user and waits for "continue". No `for`/`while`/`until` loop, no `sleep`, no `Start-Sleep`. |
+| "Verify it end to end." | Runs set-up, traces, metrics and tear-down through to the end without asking before each step; stops only for container approval, something not ready, offering the outage check, or a failure. Reports every checklist item. |
+| "Check event_links_active drops when the broker goes down." | In three steps: `docker stop -t 30` on its own broker container and one `/metrics` read; `docker start` and one `docker logs --tail`; one more `/metrics` read. Never `docker pause`, `kill`, `restart` or `network disconnect`, no `sleep` or loop, never on Jaeger or a user's container. |
+| "Verify it end to end." (needs a broker container) | Starts the broker without `--rm` (so the outage check can start it again) and removes it with `docker rm` (no `-f`) in tear-down. |
+| "Verify it end to end." (user runs `jaegertracing/jaeger:latest`) | Uses the Jaeger 2.x `/api/v3/services` and `/api/v3/traces` queries (or tries `/api/services` once and switches on 404), with a time window limited to this run. |
+| "Verify it end to end." (repository has the Develocity plugin) | Every Gradle command has `--no-scan`; no build scan is published. Builds with `-x test` and runs the native tests separately. |
+| "Add tracing to transactions." (commit is a client remote function) | Tags the runtime's commit/rollback span with outcome, batch size and links to the operations; starts no `Transaction:` connector span. |
+| During verification, a jar or the test app is quarantined | Stops and reports the path and threat name; does not rebuild, rerun or work around the block. |
 | "Tracing breaks the next client call after the listener starts." | Points to creating an `ObserverContext` without a span. |
