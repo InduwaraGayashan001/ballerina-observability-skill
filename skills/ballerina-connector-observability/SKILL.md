@@ -54,7 +54,9 @@ Run the checks in [verification.md](verification.md) against a real broker or se
 
 - No Prometheus server is needed: the test app serves `/metrics` itself. Jaeger and the broker run as containers.
 - Ask the user before starting any container; if the container engine is not running, ask them to start Rancher Desktop.
-- When verification ends, successful or not, stop the test app and every container you started (label `obs-verify=true`), and confirm none is left. Never stop containers you did not start.
+- The endpoint-protection rules hold for verification too; see "Endpoint protection" in [verification.md](verification.md). In short: the test app lives in `<repo>/../obs-verify-app`, never in Temp or the scratchpad; run it only with `bal run` from the installed distribution, as a background task of the session, never with `java -jar` or a JDK you downloaded; query Jaeger and `/metrics` with direct `curl`, never through a script you wrote; publish ports on `127.0.0.1` only; never write wait or poll loops or use `sleep` (check once, then ask the user to say "continue"); for the outage check take the broker down only with `docker stop -t 30` and bring it back with `docker start`, each run once, on your own broker container (never `docker pause`, `kill`, `restart` or `network disconnect`).
+- Run all of [verification.md](verification.md) through to tear-down without asking before each step; stop only for container approval, for something that is not ready yet, before the optional outage check, and on any failure.
+- When verification ends, successful or not, stop the test app by stopping its background task (never by finding and killing processes), stop every container you started (label `obs-verify=true`), and confirm none is left. Never stop containers you did not start.
 
 ## Rules that apply everywhere
 
@@ -65,5 +67,5 @@ Run the checks in [verification.md](verification.md) against a real broker or se
 - Per-message values (message id, offset, lock token, key) go on spans only, never on metric tags.
 - On a runtime that lacks a feature, degrade silently. Do not log a version warning; document the minimum distribution instead.
 - Never hand-edit `Dependencies.toml` or the generated `ballerina/Ballerina.toml`; change `build-config/resources/Ballerina.toml` and let the build regenerate them.
-- Do not commit, push, or open a pull request unless the user asks for it. Leave the changes in the working tree for the user to review. Never let the build commit for you either: build with `-x commitTomlFiles`.
+- Do not commit, push, or open a pull request unless the user asks for it. Leave the changes in the working tree for the user to review. Never let the build commit for you either: build with `-x commitTomlFiles`. Never let it publish either: add `--no-scan` to every Gradle command, so no build scan goes to `gradle.com`.
 - Work so endpoint protection (SentinelOne and similar) has nothing to flag; see "Endpoint protection" in [core/versioning.md](core/versioning.md). In short: edit only text files (build scripts, properties, toml, Java, Ballerina) and edit them with the editor tools, never by writing a script to a temp folder and running it; never write or download a binary (jar, `.bala`, wrapper jar) yourself, binaries come only from running the build tools or are copied unchanged from the reference; keep all build output under the repository's `build/` folders. If a file is quarantined, stop and tell the user its path and the threat name. Do not restore it, recreate it, or work around the block.

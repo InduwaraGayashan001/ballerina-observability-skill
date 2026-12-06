@@ -99,6 +99,7 @@ Developer machines may run SentinelOne or similar behavioural protection. These 
 
 Local build pitfalls
 - Build with `-x commitTomlFiles`: otherwise the build makes a local `[Automated]` commit of the toml files.
-- A repository without `.gitattributes` checked out with `core.autocrlf=true` fails checkstyle on every Java file (`NewlineAtEndOfFile`). Use `core.autocrlf=input` for that clone.
+- Build with `--no-scan`: repositories with the Develocity plugin otherwise publish a build scan to `gradle.com` on every build.
+- A repository whose `.gitattributes` does not set `* text eol=lf`, checked out with `core.autocrlf=true`, fails checkstyle on every Java file (`NewlineAtEndOfFile`). Set `core.autocrlf=input` **before** cloning (`git clone -c core.autocrlf=input ...`). Changing it after the checkout does not rewrite the files already there; to fix an existing clone, restore only unchanged files from git, and never with a command that also resets the working tree's changes (`git checkout -- .`, `git reset --hard`). File names may contain spaces: pass lists NUL-separated (`git ls-files -z`, `xargs -0`).
 - Connector builds run `bal pack` inside the `ballerina/ballerina:<version>` Docker image. If the image cannot be pulled, run the same `bal pack --target-dir build/bal_build_target` with a locally installed 2201.14.2 and `JAVA_HOME` set to Java 25.
 - Examples are compiled by the `bal-scan` job too; update them for API changes in dependencies (for example websubhub 1.17 error constructors need `statusCode`).
