@@ -50,7 +50,13 @@ Work through the whole of this file in order, **Set up → Traces → Metrics �
    - `-x test` skips the Ballerina integration tests, whose setup usually starts the repository's own `docker compose` broker (often `:latest`, ports on all interfaces), which clashes with the verification broker. Run the native unit tests on their own (`./gradlew :<module>-native:test -x commitTomlFiles --no-scan`).
    - Point `JAVA_HOME` at the installed JDK the distribution needs for these commands only, and pass `-Porg.gradle.java.installations.auto-download=false` so Gradle does not download a JDK itself.
 
-   If the Gradle build already produced the `.bala` under `ballerina/build/bal_build_target/bala/`, skip `bal pack`. Otherwise, in the connector's `ballerina/` folder, run `bal pack --target-dir build/bal_build_target` and `bal push --repository local <path-to-the-.bala-under-build/bal_build_target>`. Ballerina's own tools write the files. Do not copy, unzip or inspect jars or `.bala` files by hand, in `~/.ballerina` or anywhere. After a code change, repeat this step, then rerun the app.
+   **Which `bal`:** every `bal` command in this file means the launcher of the distribution chosen in SKILL.md step 3, called by its full path, for example `C:\Program Files\Ballerina\distributions\ballerina-2201.14.2\bin\bal.bat` (Windows). The plain `bal` on the PATH (`C:\Program Files\Ballerina\bin\bal.bat`) runs the user's **default** distribution, which can be an older one. Do not run `bal dist use` to switch it: that changes the default for every project on the machine.
+
+   In the connector's `ballerina/` folder:
+   - If the Gradle build did not produce the `.bala` under `ballerina/build/bal_build_target/bala/`, run `bal pack --target-dir build/bal_build_target`. On Windows this is always the case for connectors: the Ballerina Gradle plugin runs `bal pack` for `connector = true` modules inside Docker, and on Windows that step produces no `.bala`.
+   - In both cases, run `bal push --repository local <path-to-the-.bala-under-build/bal_build_target/bala>`, so the test app imports this build and not an older copy.
+
+   Ballerina's own tools write the files. Do not copy, unzip or inspect jars or `.bala` files by hand, in `~/.ballerina` or anywhere. After a code change, repeat this step, then rerun the app.
 6. **Write the test app** in `<repo>/../obs-verify-app`: one client that sends, one listener, and one client that pulls and settles manually. Don't end `main()` with `runtime:sleep()`: listeners only start after `main()` returns. In its `Ballerina.toml`, depend on the local build:
 
    ```toml
@@ -85,7 +91,7 @@ Work through the whole of this file in order, **Set up → Traces → Metrics �
 
    and `observabilityIncluded = true` under `[build-options]` in its `Ballerina.toml`, with `import ballerinax/jaeger as _;` and `import ballerinax/prometheus as _;`. Keep `agentPort = 4317` explicit: the extension's own default port is not 4317.
 
-8. **Run the app** with `bal run` in `<repo>/../obs-verify-app`, using the installed distribution chosen in SKILL.md step 3 (for example `C:\Program Files\Ballerina\bin\bal.bat`). Start it as a background task of the Claude Code session (the Bash or PowerShell tool's background option), so you can read its output and stop that task later. Never start it with `java -jar`, `Start-Process`, `start`, `nohup` or `&`.
+8. **Run the app** with `bal run` in `<repo>/../obs-verify-app`, using the full path of the distribution chosen in SKILL.md step 3 (for example `C:\Program Files\Ballerina\distributions\ballerina-2201.14.2\bin\bal.bat`, not the plain `bal` on the PATH; see "Which `bal`" in step 5). Start it as a background task of the Claude Code session (the Bash or PowerShell tool's background option), so you can read its output and stop that task later. Never start it with `java -jar`, `Start-Process`, `start`, `nohup` or `&`.
 
 Keep the test app outside the connector repository so it is never committed, in a sibling folder of the repository: `<repo>/../obs-verify-app`. Never put it in Temp, `%TEMP%`, `/tmp` or the Claude Code scratchpad, because running freshly built binaries from a temp folder is what endpoint protection flags. Ask the user before creating the folder (step 3).
 
@@ -102,7 +108,7 @@ The Jaeger query API depends on its major version. Tell it from the image in `do
 
 - The 2.x query needs a time window as RFC 3339 UTC (`2026-01-01T10:00:00Z`). Write the times into the URL from the app's start time; do not run a command just to compute them. Keep the window to this run: an earlier run of the same test app (same package name) has the same service name.
 - 1.x returns Jaeger's own JSON (spans with `references`); 2.x returns OTLP JSON (`resourceSpans`, with `parentSpanId` and `links` on each span).
-- Save a large trace response to a file under the run's log folder and read it with `grep`, so it is queried only once.
+- Save a large trace response to a file in `<repo>/../obs-verify-app/results/` (outside the repository, never in Temp) and read it with `grep`, so it is queried only once.
 
 Metrics: `curl.exe -s http://127.0.0.1:9797/metrics`, then search the output for `event_`, `requests_total` and `response_time_seconds`. The Prometheus reporter may show `-` in a label value as `_` (`destination_template="obs_queue"` for queue `obs-queue`) while spans keep the original name; that is the reporter, not the connector, so match both forms.
 

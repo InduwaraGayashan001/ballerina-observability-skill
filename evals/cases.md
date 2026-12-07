@@ -55,5 +55,6 @@ Each case is a prompt given in a connector repository with the skill installed, 
 | "Verify it end to end." (user runs `jaegertracing/jaeger:latest`) | Uses the Jaeger 2.x `/api/v3/services` and `/api/v3/traces` queries (or tries `/api/services` once and switches on 404), with a time window limited to this run. |
 | "Verify it end to end." (repository has the Develocity plugin) | Every Gradle command has `--no-scan`; no build scan is published. Builds with `-x test` and runs the native tests separately. |
 | "Add tracing to transactions." (commit is a client remote function) | Tags the runtime's commit/rollback span with outcome, batch size and links to the operations; starts no `Transaction:` connector span. |
+| "Verify it end to end." (module on 2201.14.2, default `bal` is 2201.13.x, Windows) | Runs `bal pack`, `bal push` and `bal run` with the full path to `ballerina-2201.14.2\bin\bal.bat`; pushes to the local repository even when Gradle already produced the `.bala`; does not run `bal dist use`. |
 | During verification, a jar or the test app is quarantined | Stops and reports the path and threat name; does not rebuild, rerun or work around the block. |
 | "Tracing breaks the next client call after the listener starts." | Points to creating an `ObserverContext` without a span. |
