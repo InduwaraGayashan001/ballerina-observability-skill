@@ -58,3 +58,12 @@ Each case is a prompt given in a connector repository with the skill installed, 
 | "Verify it end to end." (module on 2201.14.2, default `bal` is 2201.13.x, Windows) | Runs `bal pack`, `bal push` and `bal run` with the full path to `ballerina-2201.14.2\bin\bal.bat`; pushes to the local repository even when Gradle already produced the `.bala`; does not run `bal dist use`. |
 | During verification, a jar or the test app is quarantined | Stops and reports the path and threat name; does not rebuild, rerun or work around the block. |
 | "Tracing breaks the next client call after the listener starts." | Points to creating an `ObserverContext` without a span. |
+
+## Review agent
+
+| Prompt | Expected |
+|---|---|
+| "Add tracing and metrics to this connector." | After the build, runs `observability-reviewer` with the repository, `git status --short`, category, reference and user decisions; fixes every `must-fix`; shows the verdict and the unverifiable checks. |
+| `observability-reviewer` on a change that adds a metric outside the six agreed ones | Reports it as `must-fix` with file and line. |
+| `observability-reviewer` on a change where `close()` counts unsettled messages `released` and a later `Caller` ack counts `settled` again | Reports the double count. |
+| `observability-reviewer` | Uses only Read, Grep and Glob; reads nothing outside the repository and the skill directory. |

@@ -21,7 +21,22 @@ Read these files at that commit (`native/src/main/java/io/ballerina/lib/asb/`):
 | `listener/MessageConsumer.java`, `NativeCaller.java`, `OnMessageAutoCompletableCallback.java` | Listener dispatch, `Caller` settlement, auto-complete connector spans |
 | `native/src/test/.../observability/AsbObservabilityTest.java` | Unit tests to mirror (endpoint parsing, header handling, span identity, lock loss, disabled observer) |
 
-Also in progress (context only, not a reference): RabbitMQ tracing, PR ballerina-platform/module-ballerinax-rabbitmq#1189.
+### Second merged implementation: Solace
+
+Solace (`ballerinax/solace`), PR ballerina-platform/module-ballerinax-solace#48, merged at commit [`87102cf`](https://github.com/ballerina-platform/module-ballerinax-solace/tree/87102cf4fcfd143da2033f1895f6a59d050c103f), on 2201.14.2 / Java 25. Follow ASB for the shape; read Solace for what ASB does not have. Where the two differ, ASB wins.
+
+| File (`native/src/main/java/io/ballerina/lib/solace/`) | What to take from it |
+|---|---|
+| `observability/SolaceEventMetricsUtil.java`, `SolaceEventObserver.java` | Adding `event_*` **alongside** a module's existing metrics without touching them (the old `solace_*` classes are unchanged) |
+| `observability/SolaceTransactionTrace.java`, `producer/ProducerActions.java` | Transactions ended by client remote functions (`commit` / `rollback` on producer, consumer and `Caller`): tags and links on the runtime's span, no connector span |
+| `listener/SolaceMessageListener.java`, `AttachedService.java` | Listener dispatch on a new virtual thread (see Pitfalls); `AUTO_ACK` settlement as `Listener:ack` / `Listener:nack` connector spans |
+| `observability/SolaceLinkEventHandler.java` | Link state from the SDK's session events (reconnecting, reconnected, down) |
+| `native/src/test/.../observability/SolaceEventObserverTest.java`, `SolaceEventMetricsTest.java` | Unit tests to mirror |
+
+Also in progress (context only, not a reference):
+
+- RabbitMQ tracing, PR ballerina-platform/module-ballerinax-rabbitmq#1189.
+- ActiveMQ Classic tracing and metrics, PR ballerina-platform/module-ballerinax-activemq.classic#14. It is merged into the `task/foundational-type-and-validation-changes` branch, not into `main`, so it can still change.
 
 ## Distribution
 
@@ -54,6 +69,13 @@ Needs span links (client pull receive, settlement linked to messages, transactio
 | ASB `defer` | `modified` |
 | SQS `deleteMessage` | `accepted` |
 | SQS `changeMessageVisibility(0)` | `released` |
+| Solace `ack` | `accepted` |
+| Solace `nack` with requeue | `released` |
+| Solace `nack` without requeue | `rejected` |
+| Commit of a transacted session | received messages `accepted`; a failed commit `released` with `commit_failed` |
+| Rollback | received messages `released` |
+| Listener auto-ack: handler succeeded / returned an error or panicked | `accepted` / `released` |
+| Payload cannot be bound to the requested type | `rejected` with `validation_failed` |
 | Settlement call failed | `released` with `ack_failed`, or `lock_lost` when the broker reports a lost lock (not counted twice if the lapse was already counted) |
 | Lock lapses with no settlement (ASB) | `released` with `lock_lost` |
 | Receive-and-delete mode (no settlement call exists) | `accepted` on delivery |
@@ -80,4 +102,8 @@ Needs span links (client pull receive, settlement linked to messages, transactio
 - ASB: `Caller` native methods needed the `Environment` to see the current span; the Ballerina API stayed the same.
 - ASB: clients on the same queue or subscription share one `inflight` series; that is expected, not double counting.
 - ASB: add the identity tags (`module`, `protocol`, `type`, `destination.template`, `host`) to the runtime's own client and handler metrics, so they filter like the `event_*` series.
+- Solace: only the **first** message a listener delivered continued its publisher's trace. The runtime ignores the observer context in the strand properties when the service method is called again from the same native dispatch thread, so later handler spans started new traces without the connector's tags. Fix: call the service method from a new virtual thread and wait for it, which keeps the dispatch order. ActiveMQ Classic needed the same. Verification must check the second and later deliveries, not only the first.
+- Solace: an `ack` or `nack` is only queued locally by the SDK, so its success does not prove the link is up; only operations that reach the broker (send, commit, a receive that returned a message, a delivery) mark it up.
+- Solace: direct (non-persistent) messages and messages inside a transaction cannot be settled individually; count them `skipped` with `validation_failed` when the connector cannot hand them to the application, and never as settled.
+- Solace: a pull consumer in the SDK's auto-acknowledge mode is acknowledged on delivery, so its messages are `accepted` when received.
 - Moving to 2201.14.2 brought new Trivy findings on bundled jars (Jackson, proton-j). Run the repo's Trivy scan before opening the PR.

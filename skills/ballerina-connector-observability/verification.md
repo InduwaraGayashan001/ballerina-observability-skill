@@ -114,7 +114,7 @@ Metrics: `curl.exe -s http://127.0.0.1:9797/metrics`, then search the output for
 
 ## Traces (Jaeger)
 
-- [ ] A send followed by a listener delivery is **one trace**: the handler span is a child of the send span (one message per handler call), or the handler span carries links to each send (batch delivery).
+- [ ] A send followed by a listener delivery is **one trace**: the handler span is a child of the send span (one message per handler call), or the handler span carries links to each send (batch delivery). Check this for the **second and later** deliveries to the same listener too, not only the first.
 - [ ] A client pull: the receive span is in the caller's trace and links to the send span of each message.
 - [ ] Settlement spans carry `event.stage=settled` and the right `event.outcome`, and link to the handler or receive span of the message.
 - [ ] Spans the connector starts itself (reply, auto-settle, transaction) have the `<org>/<module>/<Object>:<action>` name and the right parent.

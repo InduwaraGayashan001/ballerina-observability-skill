@@ -78,6 +78,7 @@ Per-event values (message id, offset, sequence number, lock token, key, size) ar
 - An event the connector drops without giving it to the application is a **second** `received` increment with `outcome=skipped` or `filtered` and a reason. There is no separate discarded stage.
 - `published`: one increment per event, `success` or `failure`. A failed batch send of 100 events is 100 `failure` increments (and one failed runtime call).
 - `settled`: one increment per event when its fate is decided, with the outcome. A failed settlement call leaves the event with the broker: count it as `released` with `commit_failed` / `ack_failed`, or `lock_lost` when the lock or partition was lost.
+- **Exactly once per event.** Once an event's fate is counted, nothing counts it again. Typical double counts: `close()` / `stop()` counts the unsettled events `released`, then the application (a `Caller`, an in-flight handler after `immediateStop`) settles one of them; or a lock lapse is counted, then the late settlement fails. Remember what close or the lapse already counted (or check a `closed` flag) and skip it. Keep this separate from "not tracked because the tracking cap was reached", which must still count.
 - Bytes: count the serialized payload size, inbound on receive and outbound on a successful publish. Skip zero.
 - `event_inprogress`: set the gauge to the current count for each (destination, partition, kind) series. When the series stops being meaningful (partition revoked, consumer closed), set it to 0 or unregister it.
 
@@ -133,5 +134,7 @@ observer.tagRuntimeContext(observerContext, destination);
 - [ ] Attach the observer in each client's and listener's init; call `closed()` / `linkClosed()` in close and stop.
 - [ ] Every client remote function: `tagRuntimeCall`, then the matching observer entry point with the result or error.
 - [ ] Listener: `received` per event, `bound` around data binding, `settled` from whatever settles (auto-ack, Caller methods), internal operations timed where the connector calls the broker by itself.
+- [ ] `event_databinding_duration_seconds` wherever the connector binds a payload to a user type: the listener dispatch **and** a client receive that returns a typed payload. Both runs of the first Solace implementation forgot one of them.
 - [ ] Error paths call the same entry point with the error, so `failure` and `error.type` are recorded.
-- [ ] Unit tests for server parsing, outcome mapping and the in-progress bookkeeping.
+- [ ] Every public observer entry point (`published`, `received`, `skipped`, `settled`, `bound`, `closed`, transaction helpers) catches `Throwable` **inside itself**. Wrapping only the `MetricsUtil` registry calls is not enough: the tag and context building around them can throw too, and an exception from an entry point called inside the connector's own `try` turns a successful broker call into an error returned to the user.
+- [ ] Unit tests for server parsing, outcome mapping, the in-progress bookkeeping and a settlement after `close()`.

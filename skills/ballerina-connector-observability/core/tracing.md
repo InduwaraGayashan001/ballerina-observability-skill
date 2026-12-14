@@ -92,6 +92,8 @@ if (ObserveUtils.isTracingEnabled()) {
 runtime.callMethod(service, function, new StrandMetadata(isConcurrentSafe, properties), args);
 ```
 
+**Call the service method from a fresh strand context.** The runtime reads `KEY_OBSERVER_CONTEXT` from the strand properties only when the call does not already run inside an observed context on that thread. If the connector calls the service method again from the same native dispatch thread, only the first delivery is the publisher's child; later handler spans start new traces. Solace and ActiveMQ Classic both hit this. Dispatch each delivery from a new virtual thread (or a short-lived thread) and wait for it, so ordering and back-pressure stay the same.
+
 **Parent or link?**
 
 - **One message per handler call** (RabbitMQ `onMessage`, Azure Service Bus `onMessage`): the handler span is a **child** of the publish span, through `PROPERTY_TRACE_PROPERTIES`.
@@ -190,7 +192,8 @@ Set on handler, receive and publish spans (span only, never metric tags):
 
 ## Rules
 
-- Gate every path on `ObserveUtils.isTracingEnabled()`.
+- Gate every path on `ObserveUtils.isTracingEnabled()`. One deliberate exception, as in the ASB reference: when tracing is **off** and metrics are on, the handler's observer context may be a plain `new ObserverContext()` with the identity tags, so the runtime's own handler metrics carry them. That is safe because no tracing observer runs. A context without a span is a bug only while tracing is **on** (see "Getting the current span"); reviewers should not flag the metrics-only case.
 - Wrap every observability call in `catch (Throwable t) { log.debug(...) }`.
+- Inject the connector's native trace context (for example Solace's message tracing field) only when the user has not set `traceparent` themselves, so the property and the native field never name different spans.
 - Never put credentials in tags: strip the user name from URLs and connection strings (RabbitMQ fixed `url` and `channel` tags that carried it).
 - Don't change message behaviour for tracing, with one exception that is a fix: copying the request's correlation id onto a reply is correct (RabbitMQ did it in the same change).

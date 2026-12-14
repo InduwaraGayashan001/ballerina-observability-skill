@@ -22,6 +22,8 @@ Open [registry.yaml](registry.yaml) and look up the category.
 - `status: complete`: open `categories/<category>.md` and the reference code it links to. The links are pinned to merged commits; read the real code at those links before writing anything.
 - `status: pending`: **stop.** Tell the user that no module in this category has a merged observability implementation yet, name the candidate listed in the registry, and ask how to proceed. Do not borrow the design of another category on your own: hook points, settlement and span structure differ between categories. Continue only if the user explicitly asks for a **pilot**. A pilot is built from [core/metrics.md](core/metrics.md), [core/tracing.md](core/tracing.md) and the category's obligations in `categories/<category>.md`, and is reviewed as the category's first reference.
 
+An `also_complete` entry is another merged implementation in the category: read it for what the main reference does not cover (the category file says what to take from it). Where it differs from the main reference, the main reference wins.
+
 An `in_progress` entry is someone's open branch. It is useful for context but it is not a reference: it can still change in review.
 
 ## Step 3: choose the Ballerina distribution
@@ -45,8 +47,9 @@ If either is missing, stop and ask the user to install it (for example `bal dist
 - Metrics: [core/metrics.md](core/metrics.md) (generic) + the category file (which stages, outcomes and in-progress kinds apply, and where the hooks go).
 - Tracing: [core/tracing.md](core/tracing.md) (generic) + the category file (span structure for this category).
 - Put the code in `native/src/main/java/<package>/observability/`. Name classes after the reference (`<Module>EventObserver`, `<Module>MetricsUtil`, `<Module>TracingUtil`, `<Module>SpanLink`, ...).
-- Add native unit tests (TestNG) for the pure logic: outcome mapping, server parsing, header injection and extraction, tracking limits.
+- Add native unit tests (TestNG) for the pure logic: outcome mapping, server parsing, header injection (a user-set header wins, the map is created when absent) and extraction, tracking limits, the span-link cap and fallback, and a settlement after `close()`.
 - Update the changelog under Added / Changed / Fixed.
+- **Review:** once it builds, run the `ballerina-connector-observability:observability-reviewer` agent. Give it the repository path, the output of `git status --short`, the category, the registry's reference entry and any decisions the user made. It is read-only and has not seen your reasoning. Fix every `must-fix`, decide on each `should-fix` (fix it or tell the user why not), and show the user its verdict and the checks it could not verify, so verification covers them.
 
 ## Step 5: verify
 

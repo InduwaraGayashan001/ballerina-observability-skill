@@ -40,7 +40,7 @@ A module with several clients or listeners can contain more than one category. C
 | Category | Connectors |
 |---|---|
 | `log_stream` | Kafka (`ballerinax/kafka`), Azure Event Hubs, Redis Streams, NATS JetStream, Salesforce Pub/Sub (`salesforce.pubsub`) |
-| `brokered_queue` | RabbitMQ (`ballerinax/rabbitmq`), Azure Service Bus (`ballerinax/asb`), AWS SQS (`ballerinax/aws.sqs`), Google Pub/Sub, IBM MQ, JMS, ActiveMQ classic and Artemis, Solace, Solace JMS, MQTT at QoS 1 or higher |
+| `brokered_queue` | RabbitMQ (`ballerinax/rabbitmq`), Azure Service Bus (`ballerinax/asb`), Solace (`ballerinax/solace`), ActiveMQ Classic (`ballerinax/activemq.classic`), AWS SQS (`ballerinax/aws.sqs`), Google Pub/Sub, IBM MQ, JMS, ActiveMQ Artemis, Solace JMS, MQTT at QoS 1 or higher |
 | `cdc` | MySQL, PostgreSQL, SQL Server and Oracle CDC (`ballerinax/cdc` with the `mysql.cdc.driver`, `postgresql.cdc.driver`, `mssql.cdc.driver`, `oracledb.cdc.driver` drivers) |
 | `push_receiver` | All `trigger.*` modules, the WebSub subscriber, Google push channels |
 | `polled_source` | NetSuite, ServiceNow, Zendesk, Jira, GitLab, Salesforce REST, SAP S/4HANA, SAP Business One, Dynamics 365, OneDrive, SharePoint, Box, Dropbox, Notion, Intercom, Mailchimp and any other module pulling on a timer against a cursor |

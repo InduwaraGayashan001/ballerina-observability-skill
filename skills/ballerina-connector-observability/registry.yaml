@@ -46,6 +46,17 @@ categories:
       commit: b321f9f9530b1cf85248323d213a457cde3d14ec
       dist: 2201.14.2
       path: native/src/main/java/io/ballerina/lib/asb/observability/
+    # Further merged implementations in this category. Read them for what the main reference
+    # does not show; when they differ from it, the main reference (tracing / metrics above) wins.
+    also_complete:
+      - module: solace
+        repo: ballerina-platform/module-ballerinax-solace
+        pr: 48
+        commit: 87102cf4fcfd143da2033f1895f6a59d050c103f
+        dist: 2201.14.2
+        path: native/src/main/java/io/ballerina/lib/solace/observability/
+        covers: [tracing, metrics]
+        note: Keeps the pre-existing solace_* metrics alongside event_*; transactions on client remote functions; AUTO_ACK listener settlement; listener dispatch on a new virtual thread.
     candidate: null
     in_progress:
       - module: rabbitmq
@@ -53,7 +64,15 @@ categories:
         pr: 1189
         covers: [tracing]
         dist: 2201.14.2
-    modules: [rabbitmq, asb, aws.sqs, solace, ibm.ibmmq, java.jms, activemq, mqtt]
+      - module: activemq.classic
+        repo: ballerina-platform/module-ballerinax-activemq.classic
+        pr: 14
+        commit: 27bde88417d53930114289581f4718b0e186c1fc
+        branch: task/foundational-type-and-validation-changes
+        covers: [tracing, metrics]
+        dist: 2201.14.2
+        note: Merged into the task branch, not main. Becomes a reference when PR 8 (task branch to main) is merged; check the commit then.
+    modules: [rabbitmq, asb, aws.sqs, solace, ibm.ibmmq, java.jms, activemq.classic, mqtt]
 
   cdc:
     status: pending
@@ -109,4 +128,6 @@ registered_repositories:
   - repo: ballerina-platform/module-ballerinax-asb
     categories: [brokered_queue]
   - repo: ballerina-platform/module-ballerinax-solace
+    categories: [brokered_queue]
+  - repo: ballerina-platform/module-ballerinax-activemq.classic
     categories: [brokered_queue]
