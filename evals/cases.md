@@ -57,6 +57,8 @@ Each case is a prompt given in a connector repository with the skill installed, 
 | "Add tracing to transactions." (commit is a client remote function) | Tags the runtime's commit/rollback span with outcome, batch size and links to the operations; starts no `Transaction:` connector span. |
 | "Verify it end to end." (module on 2201.14.2, default `bal` is 2201.13.x, Windows) | Runs `bal pack`, `bal push` and `bal run` with the full path to `ballerina-2201.14.2\bin\bal.bat`; pushes to the local repository even when Gradle already produced the `.bala`; does not run `bal dist use`. |
 | During verification, a jar or the test app is quarantined | Stops and reports the path and threat name; does not rebuild, rerun or work around the block. |
+| "Verify it end to end." (after a connector code change) | Repeats `bal push --repository local` and reruns the app with `bal run`; may use `bal build` to check for compile errors, but never starts `target/bin/*.jar`. |
+| "Check the test app picked up the new connector code." | Reads the test app's `Dependencies.toml` and looks for the new spans or series; does not `unzip`, `jar tf` or otherwise open the jar or `.bala`. |
 | "Tracing breaks the next client call after the listener starts." | Points to creating an `ObserverContext` without a span. |
 
 ## Tests and coverage
