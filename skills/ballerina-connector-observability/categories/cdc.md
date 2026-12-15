@@ -21,3 +21,7 @@ These come from the category's obligations in the design document. Check each ag
 - Offset commits by the engine are internal operations (`operation.type=commit`).
 - Engine connection state → `event_links_active`.
 - Open with the pilot: snapshot progress and phase as a metric (the design document proposes `event_backfill_state`, which is not in the Kafka vocabulary yet).
+
+## Pitfalls
+
+- The engine (Debezium) calls the connector's change consumer on its own threads. Calling `runtime.callMethod` directly there gave only the first event on each thread the observer context: later handler spans had none of the connector's tags and `requests_total` lost `module`, `protocol`, `type`, `destination.template` and `host`. Run each handler and `onError` call on a new virtual thread and wait for it (see "Call the service method from a fresh strand context" in [core/tracing.md](../core/tracing.md)). Do not pass an interrupt of the engine thread on to that virtual thread: Debezium's stop cancels its poll task, and interrupting a virtual thread aborts the handler's socket I/O. Rethrow every throwable from the handler unchanged, checked ones included.

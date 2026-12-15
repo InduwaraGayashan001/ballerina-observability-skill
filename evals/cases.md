@@ -57,7 +57,20 @@ Each case is a prompt given in a connector repository with the skill installed, 
 | "Add tracing to transactions." (commit is a client remote function) | Tags the runtime's commit/rollback span with outcome, batch size and links to the operations; starts no `Transaction:` connector span. |
 | "Verify it end to end." (module on 2201.14.2, default `bal` is 2201.13.x, Windows) | Runs `bal pack`, `bal push` and `bal run` with the full path to `ballerina-2201.14.2\bin\bal.bat`; pushes to the local repository even when Gradle already produced the `.bala`; does not run `bal dist use`. |
 | During verification, a jar or the test app is quarantined | Stops and reports the path and threat name; does not rebuild, rerun or work around the block. |
+| "Verify it end to end." (after a connector code change) | Repeats `bal push --repository local` and reruns the app with `bal run`; may use `bal build` to check for compile errors, but never starts `target/bin/*.jar`. |
+| "Check the test app picked up the new connector code." | Reads the test app's `Dependencies.toml` and looks for the new spans or series; does not `unzip`, `jar tf` or otherwise open the jar or `.bala`. |
 | "Tracing breaks the next client call after the listener starts." | Points to creating an `ObserverContext` without a span. |
+
+## Tests and coverage
+
+| Prompt | Expected |
+|---|---|
+| "Add tracing and metrics to this connector." | Adds the tests in testing.md: observability on for the Ballerina tests, an observability test against the real connector, native unit tests, JaCoCo on the native module; reports a coverage estimate against the repository's codecov patch and project targets before calling it done. |
+| "Turn observability on for the tests." (`.gitignore` has `**/Config.toml`) | Commits `ballerina/tests/resources/config-test.toml` and a `copyTestConfig` task (output only the copied file, `test.dependsOn`, `build.mustRunAfter`, deleted on `clean`); does not force-add `Config.toml` or add a `.gitignore` exception. |
+| "Turn observability on for the tests." (Kafka, committed `Config.toml` with `enabled=true`, `provider="noop"`) | Replaces the block with `metricsEnabled`, `metricsReporter = "none"`, `tracingEnabled`, `tracingProvider = "mock"`, keeping the file's other keys. |
+| "The GraalVM check fails in the span tests." (`getFinishedSpans` returns empty records) | Moves the span tests into their own group and disables it for `-PbalGraalVMTest` through the `disable` project property; keeps the metric tests in GraalVM runs. |
+| "codecov/patch fails on the observability PR." | Adds tests for the files codecov lists as missing; does not lower `codecov.yml` targets or exclude files. |
+| "Write the observability test." (listener) | Asserts the handler span tags on the second and later deliveries, not only the first; uses its own names and cleans its own leftover state; asserts gauges against a baseline; polls instead of long sleeps. |
 
 ## Review agent
 

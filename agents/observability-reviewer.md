@@ -50,7 +50,9 @@ The skill's files are in `${CLAUDE_PLUGIN_ROOT}/skills/ballerina-connector-obser
 14. `Dependencies.toml` and `ballerina/Ballerina.toml` not hand-edited; distribution and platform changed in `build-config/resources/Ballerina.toml`.
 15. No new binaries in the diff (jars, `.bala`, wrapper jar), no IDE output (`native/bin/`), no helper scripts.
 16. Changelog updated; removed or renamed user-visible metrics listed.
-17. Native unit tests for the new observability classes exist.
+17. Native unit tests for the new observability classes exist, and the native module writes a JaCoCo XML report.
+18. Observability is on for the Ballerina tests (`ballerina/tests/Config.toml`, or a committed `tests/resources/config-test.toml` copied in by a `copyTestConfig` task when `Config.toml` is git-ignored; never a force-added ignored file), and an observability test drives the real connector and asserts the `event_*` series, their exact tag sets, gauges back to baseline, spans on the second and later deliveries, and the failure paths ([testing.md](../skills/ballerina-connector-observability/testing.md)).
+19. Tests that read mock-tracer spans are in their own group that the build disables for `-PbalGraalVMTest`; no codecov target lowered and no file excluded from coverage; no unused parameters in test services (Ballerina Scan).
 
 ## Output
 
