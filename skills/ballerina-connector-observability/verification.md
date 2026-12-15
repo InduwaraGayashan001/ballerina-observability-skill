@@ -14,7 +14,7 @@ The tests in [testing.md](testing.md) cover the logic and keep codecov's targets
 
 Developer machines may run SentinelOne or similar behavioural protection. During verification:
 
-- Run the test app only with `bal run` from the installed Ballerina distribution. Never run `java -jar` on its output and never use a JDK you downloaded.
+- Run the test app only with `bal run` from the installed Ballerina distribution. Never run `java -jar` on its output and never use a JDK you downloaded. `bal build` on the test app is fine for checking compile errors, but never start the jar it leaves in `target/bin/`.
 - Do not write helper scripts (PowerShell, Python, shell) anywhere and execute them. Query Jaeger and `/metrics` with direct `curl` commands and read the output (see "Reading the results").
 - Do not download or unpack runtimes, JDKs, distributions or tools.
 - Do not put the test app, its build output or anything you run in Temp, `%TEMP%`, `/tmp` or the Claude Code scratchpad.
@@ -56,7 +56,7 @@ Work through the whole of this file in order, **Set up → Traces → Metrics �
    - If the Gradle build did not produce the `.bala` under `ballerina/build/bal_build_target/bala/`, run `bal pack --target-dir build/bal_build_target`. On Windows this is always the case for connectors: the Ballerina Gradle plugin runs `bal pack` for `connector = true` modules inside Docker, and on Windows that step produces no `.bala`.
    - In both cases, run `bal push --repository local <path-to-the-.bala-under-build/bal_build_target/bala>`, so the test app imports this build and not an older copy.
 
-   Ballerina's own tools write the files. Do not copy, unzip or inspect jars or `.bala` files by hand, in `~/.ballerina` or anywhere. After a code change, repeat this step, then rerun the app.
+   Ballerina's own tools write the files. Do not copy, unzip or inspect jars or `.bala` files by hand, in `~/.ballerina` or anywhere, not even to check that the new code is in them. To confirm the test app uses this build, read the test app's `Dependencies.toml` after `bal run` (the module's entry shows the version and `repository = "local"`) and look for the new spans or `event_*` series in the results. After a code change, repeat this step, then rerun the app.
 6. **Write the test app** in `<repo>/../obs-verify-app`: one client that sends, one listener, and one client that pulls and settles manually. Don't end `main()` with `runtime:sleep()`: listeners only start after `main()` returns. In its `Ballerina.toml`, depend on the local build:
 
    ```toml
@@ -91,7 +91,7 @@ Work through the whole of this file in order, **Set up → Traces → Metrics �
 
    and `observabilityIncluded = true` under `[build-options]` in its `Ballerina.toml`, with `import ballerinax/jaeger as _;` and `import ballerinax/prometheus as _;`. Keep `agentPort = 4317` explicit: the extension's own default port is not 4317.
 
-8. **Run the app** with `bal run` in `<repo>/../obs-verify-app`, using the full path of the distribution chosen in SKILL.md step 3 (for example `C:\Program Files\Ballerina\distributions\ballerina-2201.14.2\bin\bal.bat`, not the plain `bal` on the PATH; see "Which `bal`" in step 5). Start it as a background task of the Claude Code session (the Bash or PowerShell tool's background option), so you can read its output and stop that task later. Never start it with `java -jar`, `Start-Process`, `start`, `nohup` or `&`.
+8. **Run the app** with `bal run` in `<repo>/../obs-verify-app`, using the full path of the distribution chosen in SKILL.md step 3 (for example `C:\Program Files\Ballerina\distributions\ballerina-2201.14.2\bin\bal.bat`, not the plain `bal` on the PATH; see "Which `bal`" in step 5). Start it as a background task of the Claude Code session (the Bash or PowerShell tool's background option), so you can read its output and stop that task later. Never start it with `java -jar`, `Start-Process`, `start`, `nohup` or `&`, and never start the jar in `target/bin/`.
 
 Keep the test app outside the connector repository so it is never committed, in a sibling folder of the repository: `<repo>/../obs-verify-app`. Never put it in Temp, `%TEMP%`, `/tmp` or the Claude Code scratchpad, because running freshly built binaries from a temp folder is what endpoint protection flags. Ask the user before creating the folder (step 3).
 
