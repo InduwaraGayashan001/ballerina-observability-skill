@@ -28,6 +28,7 @@ skills/ballerina-connector-observability/
   core/tracing.md       tracing patterns (from the RabbitMQ implementation)
   core/versioning.md    span links → 2201.14.2 rule, API availability, migration checklist
   categories/*.md       hook points and mappings per category
+  testing.md            tests and codecov coverage
   verification.md       end-to-end checks
 evals/cases.md          prompts and expected behaviour
 ```

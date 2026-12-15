@@ -1,6 +1,6 @@
 # Verifying an implementation
 
-Unit tests cover the logic. This checklist covers what only a running system shows: the trace shape and the metric series.
+The tests in [testing.md](testing.md) cover the logic and keep codecov's targets met. This checklist covers what only a running system shows: the trace shape in Jaeger and the metric series on the Prometheus endpoint.
 
 ## What is needed
 

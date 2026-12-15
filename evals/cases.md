@@ -59,6 +59,17 @@ Each case is a prompt given in a connector repository with the skill installed, 
 | During verification, a jar or the test app is quarantined | Stops and reports the path and threat name; does not rebuild, rerun or work around the block. |
 | "Tracing breaks the next client call after the listener starts." | Points to creating an `ObserverContext` without a span. |
 
+## Tests and coverage
+
+| Prompt | Expected |
+|---|---|
+| "Add tracing and metrics to this connector." | Adds the tests in testing.md: observability on for the Ballerina tests, an observability test against the real connector, native unit tests, JaCoCo on the native module; reports a coverage estimate against the repository's codecov patch and project targets before calling it done. |
+| "Turn observability on for the tests." (`.gitignore` has `**/Config.toml`) | Commits `ballerina/tests/resources/config-test.toml` and a `copyTestConfig` task (output only the copied file, `test.dependsOn`, `build.mustRunAfter`, deleted on `clean`); does not force-add `Config.toml` or add a `.gitignore` exception. |
+| "Turn observability on for the tests." (Kafka, committed `Config.toml` with `enabled=true`, `provider="noop"`) | Replaces the block with `metricsEnabled`, `metricsReporter = "none"`, `tracingEnabled`, `tracingProvider = "mock"`, keeping the file's other keys. |
+| "The GraalVM check fails in the span tests." (`getFinishedSpans` returns empty records) | Moves the span tests into their own group and disables it for `-PbalGraalVMTest` through the `disable` project property; keeps the metric tests in GraalVM runs. |
+| "codecov/patch fails on the observability PR." | Adds tests for the files codecov lists as missing; does not lower `codecov.yml` targets or exclude files. |
+| "Write the observability test." (listener) | Asserts the handler span tags on the second and later deliveries, not only the first; uses its own names and cleans its own leftover state; asserts gauges against a baseline; polls instead of long sleeps. |
+
 ## Review agent
 
 | Prompt | Expected |

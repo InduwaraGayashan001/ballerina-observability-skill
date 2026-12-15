@@ -47,13 +47,16 @@ If either is missing, stop and ask the user to install it (for example `bal dist
 - Metrics: [core/metrics.md](core/metrics.md) (generic) + the category file (which stages, outcomes and in-progress kinds apply, and where the hooks go).
 - Tracing: [core/tracing.md](core/tracing.md) (generic) + the category file (span structure for this category).
 - Put the code in `native/src/main/java/<package>/observability/`. Name classes after the reference (`<Module>EventObserver`, `<Module>MetricsUtil`, `<Module>TracingUtil`, `<Module>SpanLink`, ...).
-- Add native unit tests (TestNG) for the pure logic: outcome mapping, server parsing, header injection (a user-set header wins, the map is created when absent) and extraction, tracking limits, the span-link cap and fallback, and a settlement after `close()`.
+- Add the tests in [testing.md](testing.md), so codecov's patch and project targets pass:
+  - observability turned on for the Ballerina tests (`ballerina/tests/Config.toml`, or a committed `tests/resources/config-test.toml` that the build copies in when `Config.toml` is git-ignored);
+  - an observability test that drives the real connector and asserts the `event_*` series, their tag sets, the gauges, the spans on every delivery (not only the first) and the failure paths, with the span tests left out of GraalVM runs;
+  - native unit tests (TestNG) for the pure logic: outcome mapping, server parsing, header injection (a user-set header wins, the map is created when absent) and extraction, tracking limits, the span-link cap and fallback, and a settlement after `close()`; with a JaCoCo XML report on the native module.
 - Update the changelog under Added / Changed / Fixed.
 - **Review:** once it builds, run the `ballerina-connector-observability:observability-reviewer` agent. Give it the repository path, the output of `git status --short`, the category, the registry's reference entry and any decisions the user made. It is read-only and has not seen your reasoning. Fix every `must-fix`, decide on each `should-fix` (fix it or tell the user why not), and show the user its verdict and the checks it could not verify, so verification covers them.
 
 ## Step 5: verify
 
-Run the checks in [verification.md](verification.md) against a real broker or service with tracing and metrics enabled. A change is not done until the trace shape and every `event_*` series have been seen in Jaeger and on the Prometheus endpoint.
+Run the checks in [verification.md](verification.md) against a real broker or service with tracing and metrics enabled. A change is not done until the trace shape and every `event_*` series have been seen in Jaeger and on the Prometheus endpoint, the full test suite passes with observability on, and the coverage estimate in [testing.md](testing.md) ("Measuring coverage") is above the repository's codecov patch and project targets. Never lower a codecov target or exclude files to get there. After a pull request is pushed, check its `codecov/patch` and `codecov/project` checks and add tests for the files codecov lists as missing.
 
 - No Prometheus server is needed: the test app serves `/metrics` itself. Jaeger and the broker run as containers.
 - Ask the user before starting any container; if the container engine is not running, ask them to start Rancher Desktop.
