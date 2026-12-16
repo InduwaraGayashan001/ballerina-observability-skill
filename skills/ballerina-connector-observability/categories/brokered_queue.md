@@ -33,9 +33,12 @@ Solace (`ballerinax/solace`), PR ballerina-platform/module-ballerinax-solace#48,
 | `observability/SolaceLinkEventHandler.java` | Link state from the SDK's session events (reconnecting, reconnected, down) |
 | `native/src/test/.../observability/SolaceEventObserverTest.java`, `SolaceEventMetricsTest.java` | Unit tests to mirror |
 
+### Also merged: RabbitMQ tracing
+
+RabbitMQ (`ballerinax/rabbitmq`), PR ballerina-platform/module-ballerinax-rabbitmq#1189, merged at commit [`4b00a57`](https://github.com/ballerina-platform/module-ballerinax-rabbitmq/tree/4b00a570f8d9cc26e2596fa0b0c4d2f8422ee044), on 2201.14.2. Tracing only: it has no `event_*` metrics yet. `core/tracing.md` is written from this code (`native/src/main/java/io/ballerina/stdlib/rabbitmq/observability/`); read it for delivery tracking by delivery tag and multiple acknowledgement.
+
 Also in progress (context only, not a reference):
 
-- RabbitMQ tracing, PR ballerina-platform/module-ballerinax-rabbitmq#1189.
 - ActiveMQ Classic tracing and metrics, PR ballerina-platform/module-ballerinax-activemq.classic#14. It is merged into the `task/foundational-type-and-validation-changes` branch, not into `main`, so it can still change.
 
 ## Distribution

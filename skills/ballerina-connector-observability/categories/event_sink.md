@@ -1,12 +1,19 @@
 # event_sink: event sinks
 
-WhatsApp, Telegram, Google Chat, Microsoft Teams, Discord, Twilio, Outlook Mail, SMTP, WebSubHub distribution.
+WhatsApp, Telegram, Google Chat, Microsoft Teams, Discord, Twilio, Outlook Mail, WebSubHub distribution. (Email's SMTP send is covered with the email module, which is a polled_source.)
 
 The module delivers events outward to a channel or API. Some channels report delivery later (Twilio status callbacks).
 
 ## Reference
 
-**Status: pending.** No module in this category has a merged observability implementation, and none is in progress. Follow SKILL.md step 2: stop and ask the user. Build a pilot only when asked; the pilot becomes this category's first reference once it is merged.
+**Status: pending.** Twilio (`ballerinax/twilio`) has merged metrics, PR ballerina-platform/module-ballerinax-twilio#259, at commit [`65f9b07`](https://github.com/ballerina-platform/module-ballerinax-twilio/tree/65f9b070dd0fef5bd848c71c13995f45471d2de3), on 2201.14.2. It is written in Ballerina (`ballerina/observability.bal`, with `ballerina/observe`), not in native Java, so the procedure in SKILL.md does not cover it yet. Follow SKILL.md step 2: stop and ask the user. If they ask for a pilot, use Twilio as the guide for this category:
+
+- Only calls that send an event count (`createMessage`, `createCall`, ...); list, fetch, update and delete publish nothing.
+- `event_total{event.stage=published}` with `success` / `failure` (transport errors, non-2xx and binding failures are failures); `event_bytes_transferred_total{direction=outbound}` from the request body, on success.
+- `destination.template` is the templated API resource and `destination.kind=endpoint`; no account id, token, phone number or body in any tag.
+- Identity tags on the runtime's own metrics and span (`observe:addTagToMetrics`, `addTagToSpan`); `event.id` and `event.size` on the span only.
+- Every call wrapped in `trap`; nothing runs unless metrics or tracing are enabled.
+- Delivery receipts arrive by status callback, so `confirmed` belongs to the trigger module, not here.
 
 ## Distribution
 

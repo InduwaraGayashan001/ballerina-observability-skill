@@ -1,12 +1,12 @@
 # polled_source: polled sources
 
-NetSuite, ServiceNow, Zendesk, Jira, GitLab, Salesforce REST, SAP, Dynamics 365, OneDrive, SharePoint, Box, Dropbox, Notion and other modules polling on a timer.
+Email (IMAP and POP3 listener), NetSuite, ServiceNow, Zendesk, Jira, GitLab, Salesforce REST, SAP, Dynamics 365, OneDrive, SharePoint, Box, Dropbox, Notion and other modules polling on a timer.
 
 The module pulls from an API on a timer against a cursor or watermark.
 
 ## Reference
 
-**Status: pending.** No module in this category has a merged observability implementation, and none is in progress. Follow SKILL.md step 2: stop and ask the user. Build a pilot only when asked; the pilot becomes this category's first reference once it is merged.
+**Status: pending.** No module in this category has a merged observability implementation. In progress (context only, not a reference): email, PR ballerina-platform/module-ballerina-email#945. Its listener polls the mailbox for unseen mail; marking a mail seen (IMAP) or deleting it (POP3) is the settlement, `accepted`, or `released` with `ack_failed` when that fails. The same PR covers the SMTP send as `published`. Follow SKILL.md step 2: stop and ask the user. Build a pilot only when asked; the pilot becomes this category's first reference once it is merged.
 
 ## Distribution
 

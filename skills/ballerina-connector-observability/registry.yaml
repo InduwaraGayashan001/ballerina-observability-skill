@@ -57,13 +57,16 @@ categories:
         path: native/src/main/java/io/ballerina/lib/solace/observability/
         covers: [tracing, metrics]
         note: Keeps the pre-existing solace_* metrics alongside event_*; transactions on client remote functions; AUTO_ACK listener settlement; listener dispatch on a new virtual thread.
-    candidate: null
-    in_progress:
       - module: rabbitmq
         repo: ballerina-platform/module-ballerinax-rabbitmq
         pr: 1189
-        covers: [tracing]
+        commit: 4b00a570f8d9cc26e2596fa0b0c4d2f8422ee044
         dist: 2201.14.2
+        path: native/src/main/java/io/ballerina/stdlib/rabbitmq/observability/
+        covers: [tracing]
+        note: Tracing only; event_* metrics are not in this module yet. core/tracing.md is written from this code.
+    candidate: null
+    in_progress:
       - module: activemq.classic
         repo: ballerina-platform/module-ballerinax-activemq.classic
         pr: 14
@@ -97,18 +100,31 @@ categories:
     needs_span_links: true      # one poll returns a batch of events
     tracing: null
     metrics: null
-    candidate: null
-    in_progress: []
-    modules: []
+    candidate: email
+    in_progress:
+      - module: email
+        repo: ballerina-platform/module-ballerina-email
+        pr: 945
+        covers: [tracing, metrics]
+        dist: 2201.14.2
+        note: IMAP/POP3 listener and receive client (marking seen or deleting is the settlement); the same PR covers SMTP send as `published`.
+    modules: [email]
 
   event_sink:
-    status: pending
+    status: pending             # Twilio is merged, but in Ballerina code; the skill's native-Java procedure does not cover it yet
     needs_span_links: false     # outbound calls are runtime client spans; inject context only
-    tracing: null
-    metrics: null
-    candidate: null
+    tracing: null               # Twilio adds span tags only; the HTTP spans come from ballerina/http
+    metrics:
+      module: twilio
+      repo: ballerina-platform/module-ballerinax-twilio
+      pr: 259
+      commit: 65f9b070dd0fef5bd848c71c13995f45471d2de3
+      dist: 2201.14.2
+      path: ballerina/observability.bal
+      note: Written in Ballerina with ballerina/observe (no native Java). published count and outbound bytes; tags on the runtime's metrics and span.
+    candidate: twilio
     in_progress: []
-    modules: [twilio, "smtp (email)", websubhub]
+    modules: [twilio, websubhub]
 
   peer_stream:
     status: pending
@@ -131,3 +147,7 @@ registered_repositories:
     categories: [brokered_queue]
   - repo: ballerina-platform/module-ballerinax-activemq.classic
     categories: [brokered_queue]
+  - repo: ballerina-platform/module-ballerinax-twilio
+    categories: [event_sink]
+  - repo: ballerina-platform/module-ballerina-email
+    categories: [polled_source]
