@@ -24,7 +24,7 @@ skills/ballerina-connector-observability/
   SKILL.md              the five-step flow and the rules
   categories.md         decision tree and connector → category table
   registry.yaml         category → completed references (updated by the pipeline)
-  core/metrics.md       event_* metrics and tags (from the Kafka implementation)
+  core/metrics.md       event_* metrics and tags (from the merged Kafka implementation)
   core/tracing.md       tracing patterns (from the RabbitMQ implementation)
   core/versioning.md    span links → 2201.14.2 rule, API availability, migration checklist
   categories/*.md       hook points and mappings per category

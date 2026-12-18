@@ -54,6 +54,15 @@ The skill's files are in `${CLAUDE_PLUGIN_ROOT}/skills/ballerina-connector-obser
 18. Observability is on for the Ballerina tests (`ballerina/tests/Config.toml`, or a committed `tests/resources/config-test.toml` copied in by a `copyTestConfig` task when `Config.toml` is git-ignored; never a force-added ignored file), and an observability test drives the real connector and asserts the `event_*` series, their exact tag sets, gauges back to baseline, spans on the second and later deliveries, and the failure paths ([testing.md](../skills/ballerina-connector-observability/testing.md)).
 19. Tests that read mock-tracer spans are in their own group that the build disables for `-PbalGraalVMTest`; no codecov target lowered and no file excluded from coverage; no unused parameters in test services (Ballerina Scan).
 
+**Lifecycle and behaviour** (`core/metrics.md` "Link state" and "Counting rules", `core/tracing.md`)
+20. Close accounting (`closed()`, `linkClosed()`, releasing in-flight events) runs in a `finally` or also in the catch, so a close, stop or disconnect that throws still runs it. Every link registered (including extra connections the connector opens by itself) has a close path; listener stop closes the listener's link.
+21. Connection or session loss (disconnect callback, shutdown listener) releases that connection's unsettled events, so redeliveries are not counted in flight twice.
+22. `published` success is recorded last in the send's `try`, so code after it cannot also count a failure for the same message.
+23. Message handling unchanged with observability on or off: no nack or reject added to count a message, no settlement made synchronous where it was asynchronous, no new routing of errors (the dispatch helper rethrows every throwable unchanged). A new virtual thread per dispatch that waits for the call is expected; do not flag it.
+24. Every native method behind a client remote function, setup and teardown included, tags the runtime context. An observer is enabled when metrics or tracing is on; an observer shared with a `Caller` or message is attached even when disabled; the shared `DISABLED` fallback tags nothing.
+25. Tests assert every outcome the code can emit and the exact tag set of every metric; none of their assertions is always true; native tests that run with metrics off do not stand in for outcome assertions.
+26. The PR holds only observability and what it needs: no regenerated examples or unrelated dependency changes; examples moved to a new platform also move their `distribution`.
+
 ## Output
 
 A short verdict line (`no findings` / `minor findings` / `must fix`), then one entry per finding:

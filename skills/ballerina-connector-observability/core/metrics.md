@@ -1,6 +1,6 @@
 # Metrics: the event_* vocabulary
 
-Source of truth: the Kafka implementation (`module-ballerinax-kafka`, `native/.../kafka/observability/`: `KafkaMetricsUtil`, `KafkaEventObserver`, `KafkaEventObserverContext`). Where the "Observability Standard for Event Integrations" document uses other names (`event_bytes_total`, `event_pending`, `event_operation_duration_seconds`, `transport`, `operation.name`, `pending.kind`), **use the names below**.
+Source of truth: the Kafka implementation, PR ballerina-platform/module-ballerinax-kafka#1297, merged at commit [`62e4591`](https://github.com/ballerina-platform/module-ballerinax-kafka/tree/62e45910cf8ae99aed722ae1d5ea2caa98a65e96) (`native/src/main/java/io/ballerina/stdlib/kafka/observability/`: `KafkaMetricsUtil`, `KafkaEventObserver`, `KafkaEventObserverContext`). Where the "Observability Standard for Event Integrations" document uses other names (`event_bytes_total`, `event_pending`, `event_operation_duration_seconds`, `transport`, `operation.name`, `pending.kind`), **use the names below**.
 
 Metric names carry no module prefix. The module is a tag, so one query spans every connector.
 
@@ -76,9 +76,10 @@ Per-event values (message id, offset, sequence number, lock token, key, size) ar
 
 - `received`: one increment per event when it arrives from the source. A poll or batch of N is N increments.
 - An event the connector drops without giving it to the application is a **second** `received` increment with `outcome=skipped` or `filtered` and a reason. There is no separate discarded stage.
-- `published`: one increment per event, `success` or `failure`. A failed batch send of 100 events is 100 `failure` increments (and one failed runtime call).
+- `published`: one increment per event, `success` or `failure`. A failed batch send of 100 events is 100 `failure` increments (and one failed runtime call). Record `success` as the **last** statement of the send's `try`, after any tracing or transaction bookkeeping, or keep a `recorded` flag and record `failure` in the catch only when nothing was recorded yet. Otherwise an exception from the code after the send counts a message the broker took as both `success` and `failure` (RabbitMQ metrics PR).
 - `settled`: one increment per event when its fate is decided, with the outcome. A failed settlement call leaves the event with the broker: count it as `released` with `commit_failed` / `ack_failed`, or `lock_lost` when the lock or partition was lost.
 - **Exactly once per event.** Once an event's fate is counted, nothing counts it again. Typical double counts: `close()` / `stop()` counts the unsettled events `released`, then the application (a `Caller`, an in-flight handler after `immediateStop`) settles one of them; or a lock lapse is counted, then the late settlement fails. Remember what close or the lapse already counted (or check a `closed` flag) and skip it. Keep this separate from "not tracked because the tracking cap was reached", which must still count.
+- **Connection loss settles nothing, but ends tracking.** When the connection or session that delivered unsettled events is lost, the broker will deliver them again. Count those events `released` (reason `none`) and remove them from `inflight` when the loss is reported (a disconnect callback, a shutdown listener), not only on `close()`; the redelivery is then a new `received`. Otherwise in-flight stays raised and the redelivered events are counted in flight twice (MQTT review).
 - Bytes: count the serialized payload size, inbound on receive and outbound on a successful publish. Skip zero.
 - `event_inprogress`: set the gauge to the current count for each (destination, partition, kind) series. When the series stops being meaningful (partition revoked, consumer closed), set it to 0 or unregister it.
 
@@ -116,6 +117,8 @@ any --close()--> CLOSED (terminal)
 - At attach time, register the series with value 0 (`reportLinksActive(ctx, 0)`), so liveness reads 0 instead of "no data".
 - Increment on NEW/DOWN → UP, decrement on UP → DOWN and UP → CLOSED. A client still making its first connection has no link to lose.
 - Judge the link only when an operation says something about it (a poll, a send result, an error callback). An idle client that has dropped idle connections is not down.
+- **Every link registered is closed.** For each place that registers a link (the main connection, and any extra connection the connector opens by itself, such as a separate JMS connection for a topic send), name the path that closes it: `close`, `disconnect` and listener stop. IBM MQ registered a second link for a topic's send connection and never closed it, so `event_links_active` grew by one per topic. A listener stop that closes only the consumer and leaves the connection open (JMS) must still close the listener's link.
+- **Close accounting runs even when the close throws.** Call `closed()` / `linkClosed()` and release the unsettled events in a `finally` (or in the catch as well), never only after a successful close. A close that throws has still given the resource up; leaving the link UP and the events in flight leaks both gauges for the life of the process (IBM MQ, JMS).
 
 ### Tagging runtime calls
 
@@ -129,10 +132,21 @@ observer.tagRuntimeContext(observerContext, destination);
 
 `tagRuntimeCall` fetches `ObserveUtils.getObserverContextOfCurrentFrame(env)` and, when it is not null, adds `module`, `protocol`, `type`, `destination.template` and `host`. It must not create a context when there is none.
 
+Every native method behind a client remote function needs the call's `Environment` for this, including setup and teardown calls (IBM MQ `accessQueue`, `accessTopic`, `disconnect` were missed). Add the `Environment` parameter to the Java method; the `.bal` extern stays the same apart from the binding.
+
+### Enabled and disabled observers
+
+- An observer is **enabled when metrics or tracing is on**. Runtime tags are needed on spans even when metrics are off, so do not tie `enabled` to `isMetricsEnabled()` alone; gate each metric report on `isMetricsEnabled()` inside `MetricsUtil` instead.
+- An observer shared with another object (a `Caller`, a message record) is attached **whether or not it is enabled**, so that object never falls back to the shared `DISABLED` instance with the wrong `type`.
+- The shared `DISABLED` instance tags nothing: `tagRuntimeCall` and `tagRuntimeContext` return at once when the observer is disabled. In the RabbitMQ metrics PR, a disabled listener observer was not shared with the `Caller`, so with tracing on and metrics off the Caller's ack and nack spans got `type=client`, `destination.template=none` and `host` from the fallback, changing the existing tracing output.
+
 ## Wiring checklist
 
-- [ ] Attach the observer in each client's and listener's init; call `closed()` / `linkClosed()` in close and stop.
-- [ ] Every client remote function: `tagRuntimeCall`, then the matching observer entry point with the result or error.
+- [ ] Attach the observer in each client's and listener's init; call `closed()` / `linkClosed()` in close and stop, in a `finally` so a close that throws still runs it.
+- [ ] For each link registered, the path that closes it (close, disconnect, listener stop), including links of connections the connector opens by itself.
+- [ ] Connection or session loss releases that connection's unsettled events (see "Counting rules").
+- [ ] Every client remote function, setup and teardown included: `tagRuntimeCall`, then the matching observer entry point with the result or error.
+- [ ] `published` success recorded last in the send's `try`, so nothing after it can also count a failure.
 - [ ] Listener: `received` per event, `bound` around data binding, `settled` from whatever settles (auto-ack, Caller methods), internal operations timed where the connector calls the broker by itself.
 - [ ] `event_databinding_duration_seconds` wherever the connector binds a payload to a user type: the listener dispatch **and** a client receive that returns a typed payload. Both runs of the first Solace implementation forgot one of them.
 - [ ] Error paths call the same entry point with the error, so `failure` and `error.type` are recorded.

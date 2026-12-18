@@ -1,6 +1,6 @@
 # Tracing
 
-Source of truth: the RabbitMQ implementation (`module-ballerinax-rabbitmq`, `native/.../rabbitmq/observability/`: `RabbitMQTracingUtil`, `RabbitMQSpanLink`, `RabbitMQDeliveryObserverContext`, `RabbitMQTransactionTrace`), with the Kafka implementation (`KafkaTracingUtil`, `KafkaSpanLink`) as the second example. Tag names follow core/metrics.md.
+Source of truth: the RabbitMQ implementation (`module-ballerinax-rabbitmq`, `native/.../rabbitmq/observability/`: `RabbitMQTracingUtil`, `RabbitMQSpanLink`, `RabbitMQDeliveryObserverContext`, `RabbitMQTransactionTrace`), with the Kafka implementation as the second example: PR ballerina-platform/module-ballerinax-kafka#1297, merged at commit [`62e4591`](https://github.com/ballerina-platform/module-ballerinax-kafka/tree/62e45910cf8ae99aed722ae1d5ea2caa98a65e96) (`KafkaTracingUtil`, `KafkaSpanLink`, `KafkaRecordsObserverContext`, `KafkaTransactionTrace`), which shows batch delivery with one link per record. Tag names follow core/metrics.md.
 
 ## Principle: enrich the runtime's spans, start very few of your own
 
@@ -93,6 +93,11 @@ runtime.callMethod(service, function, new StrandMetadata(isConcurrentSafe, prope
 ```
 
 **Call the service method from a fresh strand context.** The runtime reads `KEY_OBSERVER_CONTEXT` from the strand properties only when the call does not already run inside an observed context on that thread. If the connector calls the service method again from the same native dispatch thread, only the first delivery is the publisher's child; later handler spans start new traces. Solace and ActiveMQ Classic both hit this. Dispatch each delivery from a new virtual thread (or a short-lived thread) and wait for it, so ordering and back-pressure stay the same.
+
+- Do this **unconditionally**, not only when observability is on. Waiting on a new virtual thread keeps the order, the back-pressure and the result of the call, so it does not change message handling; CDC, Solace and ActiveMQ Classic dispatch this way. Reviewers should not flag the new thread itself.
+- What does count as a behaviour change is anything around the call. The helper returns the method's result and **rethrows every throwable unchanged**, checked ones included, so the dispatcher's existing error handling sees exactly what it saw before. Do not turn a non-`BError` throwable into a `BError`, route it to `onError`, or catch what the old code let through; if the old path has a bug (IBM MQ's poll loop hung on a non-`BError`), fix it in a separate change. Do not pass an interrupt of the dispatch thread on to the virtual thread (see categories/cdc.md).
+
+**Never change how a settlement runs to tag its span.** If the connector settled asynchronously (on an executor, a callback, the SDK's own thread), keep it asynchronous: record the outcome (`settled`, the span's `event.outcome`) from that task when it finishes, and leave the runtime's span with the tags known when the call returns. Making the settlement synchronous so the span can carry its outcome changes behaviour for every user, observability on or off: MQTT's `Caller->complete()` moved `messageArrivedComplete` from an executor into `env.yieldAndRun`, so the handler now waited on the acknowledgement.
 
 **Parent or link?**
 

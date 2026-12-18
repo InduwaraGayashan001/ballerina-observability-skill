@@ -66,8 +66,11 @@ Run the checks in [verification.md](verification.md) against a real broker or se
 
 ## Rules that apply everywhere
 
-- Metric and tag names come from the Kafka reference implementation. Where the design document disagrees with the Kafka code, the Kafka code wins.
+- Metric and tag names come from the Kafka reference implementation (ballerina-platform/module-ballerinax-kafka#1297, merged at `62e4591`). Where the design document disagrees with the Kafka code, the Kafka code wins.
 - Observability must never break messaging: wrap every observability call in `try { ... } catch (Throwable t) { log.debug(...) }`.
+- Observability must never change message handling, on or off: no new nack or reject to count a message, no synchronous settlement where it was asynchronous, no new routing of errors. The new virtual thread per dispatch is the one allowed change, and it rethrows everything unchanged (core/tracing.md).
+- Close accounting (`closed()`, `linkClosed()`, releasing in-flight events) runs in a `finally`, and every link registered has a path that closes it (core/metrics.md).
+- Keep the PR to observability and what it needs (the distribution move, its tests). Regenerated examples, persist code and unrelated dependency bumps go in a separate PR. When examples move to a new platform (`platform.java25`), move their `distribution` too. Base the branch on the repository's default branch unless the user names another.
 - Gate tracing on `ObserveUtils.isTracingEnabled()` and metrics on `ObserveUtils.isMetricsEnabled()`.
 - Never create a new `ObserverContext` that has no span (see core/tracing.md).
 - Per-message values (message id, offset, lock token, key) go on spans only, never on metric tags.

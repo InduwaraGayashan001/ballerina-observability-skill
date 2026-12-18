@@ -6,17 +6,24 @@ The client owns a cursor (offset, replay id). Progress is a number, so lag can b
 
 ## Reference
 
-**Status: pending.** See `registry.yaml`.
+**Status: complete.** Reference: Kafka (`ballerinax/kafka`), PR ballerina-platform/module-ballerinax-kafka#1297, merged at commit [`62e4591`](https://github.com/ballerina-platform/module-ballerinax-kafka/tree/62e45910cf8ae99aed722ae1d5ea2caa98a65e96), on 2201.14.2 / Java 25. It covers tracing and metrics, and its metric vocabulary is the agreed one for every category.
 
-- Tracing and metrics: Kafka, branch `observability` of ballerina-platform/module-ballerinax-kafka (not yet merged). Its metric vocabulary is the agreed one for every category.
+Read these files at that commit (`native/src/main/java/io/ballerina/stdlib/kafka/observability/`):
 
-When it merges, the update pipeline replaces this section with commit-pinned links.
+| File | What to take from it |
+|---|---|
+| `KafkaMetricsUtil.java`, `KafkaObservabilityConstants.java` | Metric names, tag sets, the `none` defaults, statistic configs |
+| `KafkaEventObserver.java`, `KafkaEventObserverContext.java` | Per-client observer: identity tags, link state, per-partition `buffered` and `inflight` |
+| `KafkaInflightRecords.java` | Tracking records until their offset is committed; release on rebalance and close |
+| `KafkaTracingUtil.java`, `KafkaSpanLink.java` | Header injection and extraction; one link per record for batch delivery and poll |
+| `KafkaRecordsObserverContext.java`, `KafkaObserverContext.java` | The handler's observer context for a batch (links, not a parent) |
+| `KafkaTransactionTrace.java` | Producer transactions: commit and abort linked to the sends inside |
 
 ## Distribution
 
 Needs span links (batch delivery to the listener, client poll, commit linked to records) → 2201.14.2.
 
-## Hook points (as in the Kafka branch)
+## Hook points (as in the Kafka reference)
 
 | Where | Tracing | Metrics |
 |---|---|---|

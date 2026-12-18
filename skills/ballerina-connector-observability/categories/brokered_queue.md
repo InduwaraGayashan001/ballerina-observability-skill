@@ -40,6 +40,7 @@ RabbitMQ (`ballerinax/rabbitmq`), PR ballerina-platform/module-ballerinax-rabbit
 Also in progress (context only, not a reference):
 
 - ActiveMQ Classic tracing and metrics, PR ballerina-platform/module-ballerinax-activemq.classic#14. It is merged into the `task/foundational-type-and-validation-changes` branch, not into `main`, so it can still change.
+- RabbitMQ `event_*` metrics (ballerina-platform/module-ballerinax-rabbitmq#1191), IBM MQ (ballerina-platform/module-ballerinax-ibm.ibmmq#93), JMS (ballerina-platform/module-ballerinax-java.jms#162) and MQTT (ballerina-platform/module-ballerina-mqtt#307) tracing and metrics. Their review findings are in "Pitfalls seen".
 
 ## Distribution
 
@@ -57,7 +58,8 @@ Needs span links (client pull receive, settlement linked to messages, transactio
 | Settlement by the connector itself (auto-ack, auto-complete) | connector span `<org>/<module>/Listener:<action>`, child of the handler span | `settled`; `event_internal_operation_duration_seconds{operation.type=settle}` |
 | Transactions | When the application calls commit or rollback (a client remote function such as Solace `MessageProducer:commit`), tag the **runtime's** span: links to the operations inside, `event.stage=settled`, `event.outcome=committed\|rolled_back`, `event.batch_size`. Start a connector span `<org>/<module>/Transaction:commit\|rollback` only when the connector ends the transaction itself (no runtime span covers it) | settlements and publishes inside count when the commit succeeds; a rollback counts received messages `released` and publishes not at all |
 | Error callback / connection failure | — | link state DOWN when the error says the broker is unreachable |
-| Close / stop | — | link CLOSED; in-flight messages counted `released` |
+| Connection or session lost (disconnect callback, shutdown listener) | — | that connection's unsettled messages counted `released` and removed from `inflight`; the redelivery after reconnect is a new `received` |
+| Close / stop | — | link CLOSED; in-flight messages counted `released`; both in a `finally`, so a close that throws still runs them |
 
 ## Settlement outcome mapping
 
@@ -76,9 +78,12 @@ Needs span links (client pull receive, settlement linked to messages, transactio
 | Solace `nack` with requeue | `released` |
 | Solace `nack` without requeue | `rejected` |
 | Commit of a transacted session | received messages `accepted`; a failed commit `released` with `commit_failed` |
-| Rollback | received messages `released` |
-| Listener auto-ack: handler succeeded / returned an error or panicked | `accepted` / `released` |
-| Payload cannot be bound to the requested type | `rejected` with `validation_failed` |
+| Rollback that makes the broker deliver the messages again (JMS session rollback) | received messages `released` |
+| Rollback that only reverts acknowledgements (AMQP `txRollback`: the messages go back to unacknowledged on the same channel) | nothing settled; the messages stay `inflight` until acknowledged or the channel closes |
+| Listener auto-ack where the connector settles by the handler's result: handler succeeded / returned an error or panicked | `accepted` / `released` |
+| Listener auto-ack where the provider acknowledges when the handler returns, whatever it returned (JMS `AUTO_ACKNOWLEDGE` / `DUPS_OK_ACKNOWLEDGE`, IBM MQ) | `accepted`, also when the handler failed; say so in the changelog |
+| Payload cannot be bound, and the connector rejects or dead-letters it itself | `rejected` with `validation_failed` |
+| Payload cannot be bound, and the connector leaves it with the broker (no settlement call of its own) | received `skipped` with `validation_failed`; it stays `inflight` until it is settled or its connection closes (then `released`). Never add a nack or reject just to count it: that changes message handling |
 | Settlement call failed | `released` with `ack_failed`, or `lock_lost` when the broker reports a lost lock (not counted twice if the lapse was already counted) |
 | Lock lapses with no settlement (ASB) | `released` with `lock_lost` |
 | Receive-and-delete mode (no settlement call exists) | `accepted` on delivery |
@@ -109,4 +114,10 @@ Needs span links (client pull receive, settlement linked to messages, transactio
 - Solace: an `ack` or `nack` is only queued locally by the SDK, so its success does not prove the link is up; only operations that reach the broker (send, commit, a receive that returned a message, a delivery) mark it up.
 - Solace: direct (non-persistent) messages and messages inside a transaction cannot be settled individually; count them `skipped` with `validation_failed` when the connector cannot hand them to the application, and never as settled.
 - Solace: a pull consumer in the SDK's auto-acknowledge mode is acknowledged on delivery, so its messages are `accepted` when received.
+- IBM MQ: a topic's `send` opened its own JMS connection and registered a second link that no close path removed, so `event_links_active` grew with every topic that sent. Close every link you register (core/metrics.md, "Link state").
+- IBM MQ, JMS: `observer.closed()` ran only after `consumer.close()` / `session.close()` / `connection.close()` succeeded. Put it in a `finally`.
+- JMS: the listener's `gracefulStop` and `immediateStop` closed only the consumer, so the listener link and its in-flight messages were never released. Stop must close the listener's link even when the connection object stays open.
+- MQTT: unacknowledged QoS 1/2 messages stayed in flight after a disconnect, and were counted in flight again when the broker redelivered them. Release them on the disconnect callback.
+- MQTT: `Caller->complete()` was made synchronous to tag its span with the outcome. Keep the settlement as asynchronous as it was (core/tracing.md).
+- RabbitMQ metrics: a publish was counted `success` and then `failure` when code after the send threw; a disabled observer was not shared with the `Caller`, so its spans got the fallback's tags. See core/metrics.md.
 - Moving to 2201.14.2 brought new Trivy findings on bundled jars (Jackson, proton-j). Run the repo's Trivy scan before opening the PR.

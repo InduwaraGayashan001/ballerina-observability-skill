@@ -15,18 +15,25 @@ schema_version: 1
 categories:
 
   log_stream:
-    status: pending
+    status: complete
     needs_span_links: true      # batch delivery to the listener, client poll, commit linked to records
-    tracing: null               # set when merged: {module, repo, pr, commit, dist}
-    metrics: null
-    candidate: kafka
-    in_progress:
-      - module: kafka
-        repo: ballerina-platform/module-ballerinax-kafka
-        branch: observability
-        covers: [tracing, metrics]
-        dist: 2201.14.2
-        note: Metrics vocabulary in this branch is the agreed design for all categories.
+    tracing:
+      module: kafka
+      repo: ballerina-platform/module-ballerinax-kafka
+      pr: 1297
+      commit: 62e45910cf8ae99aed722ae1d5ea2caa98a65e96
+      dist: 2201.14.2
+      path: native/src/main/java/io/ballerina/stdlib/kafka/observability/
+    metrics:
+      module: kafka
+      repo: ballerina-platform/module-ballerinax-kafka
+      pr: 1297
+      commit: 62e45910cf8ae99aed722ae1d5ea2caa98a65e96
+      dist: 2201.14.2
+      path: native/src/main/java/io/ballerina/stdlib/kafka/observability/
+      note: Its metric vocabulary is the agreed design for all categories (core/metrics.md).
+    candidate: null
+    in_progress: []
     modules: [kafka, azure.eventhub, redis, nats, salesforce.pubsub]
 
   brokered_queue:
@@ -75,6 +82,26 @@ categories:
         covers: [tracing, metrics]
         dist: 2201.14.2
         note: Merged into the task branch, not main. Becomes a reference when PR 8 (task branch to main) is merged; check the commit then.
+      - module: rabbitmq
+        repo: ballerina-platform/module-ballerinax-rabbitmq
+        pr: 1191
+        covers: [metrics]
+        dist: 2201.14.2
+      - module: ibm.ibmmq
+        repo: ballerina-platform/module-ballerinax-ibm.ibmmq
+        pr: 93
+        covers: [tracing, metrics]
+        dist: 2201.14.2
+      - module: java.jms
+        repo: ballerina-platform/module-ballerinax-java.jms
+        pr: 162
+        covers: [tracing, metrics]
+        dist: 2201.14.2
+      - module: mqtt
+        repo: ballerina-platform/module-ballerina-mqtt
+        pr: 307
+        covers: [tracing, metrics]
+        dist: 2201.14.2
     modules: [rabbitmq, asb, aws.sqs, solace, ibm.ibmmq, java.jms, activemq.classic, mqtt]
 
   cdc:
@@ -146,6 +173,12 @@ registered_repositories:
   - repo: ballerina-platform/module-ballerinax-solace
     categories: [brokered_queue]
   - repo: ballerina-platform/module-ballerinax-activemq.classic
+    categories: [brokered_queue]
+  - repo: ballerina-platform/module-ballerinax-ibm.ibmmq
+    categories: [brokered_queue]
+  - repo: ballerina-platform/module-ballerinax-java.jms
+    categories: [brokered_queue]
+  - repo: ballerina-platform/module-ballerina-mqtt
     categories: [brokered_queue]
   - repo: ballerina-platform/module-ballerinax-twilio
     categories: [event_sink]

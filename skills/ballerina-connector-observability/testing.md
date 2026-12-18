@@ -53,13 +53,13 @@ Write `ballerina/tests/observability_test.bal` (same license header and conventi
 
 Assert:
 
-- [ ] `event_total`: the stages, outcomes and reasons per message (send 3, see 3), and per event type where the connector has one.
-- [ ] Every `event_*` metric has **exactly** its tag set from the code, and no event-scoped tag (`event.id`, `event.position`, `event.size`, `event.created`, keys, offsets) appears on any metric.
+- [ ] `event_total`: the stages, outcomes and reasons per message (send 3, see 3), and per event type where the connector has one. Assert **every** outcome the code can emit (for a broker: accepted, rejected, released, a failed publish, `ack_failed`, `commit_failed`, a multiple acknowledgement, and the auto-ack listener's settlement), not only the happy path.
+- [ ] **Every** `event_*` metric the connector emits has **exactly** its tag set from the code (not only `event_total`), and no event-scoped tag (`event.id`, `event.position`, `event.size`, `event.created`, keys, offsets) appears on any metric.
 - [ ] `event_bytes_transferred_total` inbound/outbound is above zero; `event_databinding_duration_seconds` has a sample per handler, with the binding failure's `error.type`.
-- [ ] Gauges return to their baseline: `event_inprogress` after settlement and after stop, `event_links_active` up while running and down after `gracefulStop`/`close`.
+- [ ] Gauges return to their baseline: `event_inprogress` after settlement and after stop, `event_links_active` up while running and down after `gracefulStop`/`close`/`disconnect`, for **every** link the connector registers (a listener, a client, and any extra connection such as a topic's send connection). Where the infrastructure allows, also after the connection is lost (in-flight released, link down).
 - [ ] `requests_total` for the handler and client calls carries `module`, `protocol`, `type`, `destination.template` and `host`.
 - [ ] Spans: handler spans carry the connector's tags **on every delivery, not only the first** (see "Call the service method from a fresh strand context" in [core/tracing.md](core/tracing.md); CDC's handler spans had the tags only on the first event of each Debezium thread until its dispatch moved to a new virtual thread per call). Check parent/child or links as the category file defines.
-- [ ] Failure paths: no matching handler, a payload that cannot be bound, a handler that returns an error, a handler that panics, `onError`, each with the outcome and error tags the code emits.
+- [ ] Failure paths: no matching handler, a payload that cannot be bound, a handler that returns an error, a handler that panics, `onError`, a failed settlement (acknowledge, commit), a failed publish, each with the outcome and error tags the code emits. All four brokered_queue PRs reviewed in December 2026 missed most of these, and each had a gauge leak that one of them would have caught.
 
 Make the test robust:
 
@@ -67,6 +67,8 @@ Make the test robust:
 - Gauges and counters are shared by everything in the test process. Assert against a baseline read before the test, or filter by tags only this test produces.
 - Poll for a condition with a timeout; do not use fixed long sleeps.
 - Ballerina Scan (run on every PR) flags parameters that a function never uses. In test services, leave out optional parameters you do not need (for example `tableName`) and use the payload parameters (count a row only if it reached the handler, record what a binding-failure handler received and assert it received nothing).
+- Never write an assertion that cannot fail, such as `stopped is () || stopped.message().length() > 0`, or `inflight() == 0` on an observer whose metrics are off. If the result may legitimately be either, assert the observability effect (the gauge, the series) instead.
+- The mock tracer does not propagate context, so a Ballerina test cannot prove parent/child or links; match spans by `event.id` there, cover propagation in native tests, and leave the shape to verification in Jaeger. Say in the test which assertions Jaeger has to make.
 - Prove the test catches what it is meant to: if it guards a bug fix, revert the fix temporarily and check that the test fails.
 
 ### GraalVM
@@ -85,7 +87,9 @@ The metric assertions still run in GraalVM; the span assertions run in the JVM b
 
 ## 3. Native unit tests and JaCoCo
 
-Native TestNG tests cover what an integration test cannot reach: outcome and error mapping, server/host parsing, header injection and extraction, tracking limits, the span-link cap and fallback, settlement after `close()`, disabled observers, and the dispatch helper (a new thread per call, results and every throwable returned unchanged, interrupts).
+Native TestNG tests cover what an integration test cannot reach: outcome and error mapping, server/host parsing, header injection and extraction, tracking limits, the span-link cap and fallback, settlement after `close()`, a close that throws (the link and in-flight still released), disabled observers (they tag nothing, and are still shared with a `Caller`), and the dispatch helper (a new thread per call, results and every throwable returned unchanged, interrupts).
+
+Native tests usually run with metrics off, so the registry receives nothing and the outcome passed to `settled(...)` is invisible. Bookkeeping counts alone (`inflight()`) do not show that the right outcome or reason was recorded. Either turn metrics on for those tests and read the registry, or assert outcomes in the Ballerina observability test.
 
 If `native/build.gradle` has no JaCoCo, add it so codecov receives these tests too (use the repository's `jacocoVersion` property if it has one):
 
