@@ -82,26 +82,6 @@ categories:
         covers: [tracing, metrics]
         dist: 2201.14.2
         note: Merged into the task branch, not main. Becomes a reference when PR 8 (task branch to main) is merged; check the commit then.
-      - module: rabbitmq
-        repo: ballerina-platform/module-ballerinax-rabbitmq
-        pr: 1191
-        covers: [metrics]
-        dist: 2201.14.2
-      - module: ibm.ibmmq
-        repo: ballerina-platform/module-ballerinax-ibm.ibmmq
-        pr: 93
-        covers: [tracing, metrics]
-        dist: 2201.14.2
-      - module: java.jms
-        repo: ballerina-platform/module-ballerinax-java.jms
-        pr: 162
-        covers: [tracing, metrics]
-        dist: 2201.14.2
-      - module: mqtt
-        repo: ballerina-platform/module-ballerina-mqtt
-        pr: 307
-        covers: [tracing, metrics]
-        dist: 2201.14.2
     modules: [rabbitmq, asb, aws.sqs, solace, ibm.ibmmq, java.jms, activemq.classic, mqtt]
 
   cdc:

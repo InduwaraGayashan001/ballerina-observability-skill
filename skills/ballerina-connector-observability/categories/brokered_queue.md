@@ -40,8 +40,6 @@ RabbitMQ (`ballerinax/rabbitmq`), PR ballerina-platform/module-ballerinax-rabbit
 Also in progress (context only, not a reference):
 
 - ActiveMQ Classic tracing and metrics, PR ballerina-platform/module-ballerinax-activemq.classic#14. It is merged into the `task/foundational-type-and-validation-changes` branch, not into `main`, so it can still change.
-- RabbitMQ `event_*` metrics (ballerina-platform/module-ballerinax-rabbitmq#1191), IBM MQ (ballerina-platform/module-ballerinax-ibm.ibmmq#93), JMS (ballerina-platform/module-ballerinax-java.jms#162) and MQTT (ballerina-platform/module-ballerina-mqtt#307) tracing and metrics. Their review findings are in "Pitfalls seen".
-
 ## Distribution
 
 Needs span links (client pull receive, settlement linked to messages, transactions) → 2201.14.2.
